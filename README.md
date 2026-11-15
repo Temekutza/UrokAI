@@ -1,7 +1,7 @@
 # UrokAI
 
 - `backend/` — FastAPI
-- `web/` — веб-клиент
+- `web/` — веб-клиент и nginx
 - `android/` — Android-приложение
 - `ai/` — AI
 - `docs/` — документация
