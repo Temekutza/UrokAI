@@ -4,6 +4,8 @@
 !.env.example
 *.pem
 *.key
+*.jks
+keys/
 
 # ОС и редакторы
 .DS_Store

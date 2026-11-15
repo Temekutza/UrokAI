@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Gorkycode" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/purple</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textViewStyle">@style/Widget.Gorkycode.TextView</item>
+        <item name="textAppearanceBodyLarge">@style/Text.Inter</item>
+        <item name="textAppearanceBodyMedium">@style/Text.Inter</item>
+        <item name="textAppearanceBodySmall">@style/Text.Inter</item>
+        <item name="textAppearanceTitleLarge">@style/Text.Inter</item>
+        <item name="textAppearanceTitleMedium">@style/Text.Inter</item>
+        <item name="textAppearanceTitleSmall">@style/Text.Inter</item>
+        <item name="textAppearanceHeadlineMedium">@style/Text.Inter</item>
+        <item name="textAppearanceHeadlineSmall">@style/Text.Inter</item>
+        <item name="textAppearanceLabelLarge">@style/Text.Inter</item>
+        <item name="textAppearanceLabelMedium">@style/Text.Inter</item>
+        <item name="textAppearanceLabelSmall">@style/Text.Inter</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Gorkycode.Dialog</item>
+    </style>
+
+    <style name="Widget.Gorkycode.TextView" parent="android:Widget.TextView">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+    </style>
+
+    <style name="Text.Inter" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+    </style>
+
+    <style name="ThemeOverlay.Gorkycode.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/purple</item>
+    </style>
+
+    <style name="Text.Title" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Text.Nav" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+</resources>
