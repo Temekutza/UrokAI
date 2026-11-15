@@ -5,6 +5,7 @@ description = "UrokAI backend"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]>=0.163.1",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.9",
     "sqlalchemy>=2",
 ]

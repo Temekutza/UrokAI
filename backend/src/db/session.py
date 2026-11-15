@@ -4,7 +4,8 @@ from contextlib import contextmanager
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from pgvector.psycopg import register_vector
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -40,7 +41,13 @@ def database_url(database: str | None = None) -> str:
 
 
 def make_engine(database: str | None = None) -> Engine:
-    return create_engine(database_url(database), pool_pre_ping=True)
+    engine = create_engine(database_url(database), pool_pre_ping=True)
+
+    @event.listens_for(engine, "connect")
+    def _register_pgvector(dbapi_connection, _connection_record) -> None:
+        register_vector(dbapi_connection)
+
+    return engine
 
 
 def make_session_factory(database: str | None = None) -> sessionmaker[Session]:

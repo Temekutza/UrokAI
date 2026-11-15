@@ -1,6 +1,6 @@
 # Backend
 
-HTTP API на FastAPI. PostgreSQL подключается через SQLAlchemy.
+HTTP API на FastAPI. PostgreSQL подключается через SQLAlchemy. Сервер с pgvector, тип колонки — `Vector` из `db`.
 
 ## Окружение
 

@@ -1,3 +1,5 @@
+from pgvector.sqlalchemy import Vector
+
 from db.base import Base
 from db.models import (
     Assignment,
@@ -37,6 +39,7 @@ __all__ = [
     "Student",
     "Teacher",
     "TeacherClass",
+    "Vector",
     "database_url",
     "get_db",
     "get_engine",
