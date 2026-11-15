@@ -1,0 +1,6 @@
+services: {}
+
+networks:
+  infr:
+    name: infr-0-1_shared
+    external: true

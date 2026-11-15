@@ -1,0 +1,19 @@
+backend/
+│
+├── src/                  # Исходный код приложения
+│   ├── api/              # HTTP API (FastAPI)
+│   ├── features/         # Функциональные модули и бизнес-логика
+│   ├── db/               # Работа с PostgreSQL через SQLAlchemy
+│   └── main.py           # Точка входа в приложение
+│
+├── tests/                # Автоматические тесты (pytest)
+├── migrations/           # Миграции структуры базы данных
+├── scripts/              # Скрипты тестирования и обслуживания
+├── docs/                 # Документация Backend
+│
+├── Dockerfile            # Инструкция сборки Docker-образа
+├── compose.yaml          # Конфигурация запуска Backend
+├── pyproject.toml        # Зависимости и настройки Python
+├── .env.example          # Шаблон переменных окружения
+├── .gitignore            # Исключения для Git
+└── README.md             # Описание Backend и инструкция запуска
