@@ -4,6 +4,7 @@ import { initialAssignments } from '../tasks/mockTasks';
 import { grades } from './school';
 import { mockReviews } from '../review/mockReviews';
 import { defaultClassId, initialStudents } from '../classes/mockStudents';
+import { initialSubmissions, schoolStudents } from '../cabinets/mockSchool';
 import type { Workspace } from './types';
 
 export const initialWorkspace: Workspace = {
@@ -16,15 +17,21 @@ export const initialWorkspace: Workspace = {
     { id: '6a', name: '6А', note: '' },
     { id: '7b', name: '7Б', note: 'Черновик урока «Климат России»' },
     { id: '8a', name: '8А', note: '24 ученика' },
+    { id: '8b', name: '8Б', note: '' },
     { id: defaultClassId, name: '3 класс', note: 'Ученики и задания класса' },
     ...grades.filter((grade) => ![3, 5, 6, 7, 8].includes(grade)).map((grade) => ({ id: `${grade}a`, name: `${grade}А`, note: '' })),
   ],
-  students: initialStudents,
+  students: [...initialStudents, ...schoolStudents.map(({ id, classId, name }) => {
+    const [lastName = '', firstName = ''] = name.split(' ');
+    return { id, classId, firstName, lastName, progress: 0, pending: 0, completed: 0, present: 0, lessons: 0,
+      lastActivity: null, joinedAt: Date.UTC(2025, 8, 1), archived: false };
+  })],
   materialCatalog: initialMaterialCatalog,
   assignments: initialAssignments,
   preferences: { name: 'Марина', notifications: true, assistantHistory: true, subjects: ['Русский язык', 'Математика', 'Окружающий мир', 'География'] },
   assistantPrompt: '',
   reviews: mockReviews,
+  submissions: initialSubmissions,
   reviewMetrics: [],
   documents: [],
 };

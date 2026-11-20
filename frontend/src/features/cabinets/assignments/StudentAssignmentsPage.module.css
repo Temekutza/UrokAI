@@ -1,0 +1,65 @@
+.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 17px; }
+.filters label { width: 100%; }
+.assignments { display: grid; gap: 11px; padding: 0; margin: 0; list-style: none; }
+.assignment { display: flex; align-items: center; justify-content: space-between; gap: 12px 22px; }
+.assignment__copy { min-width: 0; }
+.assignment__byline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin: 0 0 6px; color: var(--muted); font-size: 14px; font-weight: 550; }
+.assignment__byline svg, .assignment__actions time svg { flex: none; }
+.assignment__copy h2 { margin: 0; font-size: clamp(20px, 1.52vw, 24px); font-weight: 730; line-height: 1.21; overflow-wrap: anywhere; }
+.assignment__description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 6px 0 0;
+  color: var(--muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.assignment__actions { display: grid; justify-items: end; gap: 8px; flex: none; min-width: 0; }
+.assignment__actions time { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.assignment__badge { display: inline-flex; align-items: center; width: fit-content; padding: 5px 9px; border-radius: 9px; background: #ede9f5; color: #51476b; font-size: 14px; line-height: 1.2; font-weight: 610; }
+.assignment__badge[data-status="submitted"], .assignment__badge[data-status="reviewed"] { background: #dff1e8; color: #256450; }
+.assignment__badge[data-status="checking"] { background: #e9e2f8; color: #584188; }
+.assignment__badge[data-status="revision"] { background: #f9edda; color: #765022; }
+.assignment__badge[data-status="overdue"] { background: #f8e5ec; color: #8b354b; }
+.assignment__late { margin: 0; color: #8b354b; }
+.details__status, .history__heading, .submission__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.details__description { margin: 15px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.details__revision, .details__success {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fbf0df;
+  color: #62441f;
+  overflow-wrap: anywhere;
+}
+.details__revision p { margin: 5px 0 0; }
+.details__success { background: #e2f3eb; color: var(--green); font-weight: 620; }
+.assignment__late + button { margin-top: 9px; }
+.history, .submission { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.history h3 { margin: 0 0 9px; font-size: 19px; }
+.history ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.history__attempt { padding: 10px; border: 1px solid #e8e1f2; border-radius: 10px; background: #f8f5fc; overflow-wrap: anywhere; }
+.history__heading time, .files small, .submission small, .submission__hint { color: var(--muted); font-size: 14px; }
+.history__attempt p { margin: 8px 0 0; }
+.history__attempt .files { margin-top: 8px; }
+.files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.files li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 42px; padding: 3px 7px 3px 9px; border: 1px solid #e9e2f2; border-radius: 9px; background: #fffdfd; overflow-wrap: anywhere; }
+.files__action { display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; width: 42px; height: 42px; padding: 0; }
+.files__action:hover { background: #efe8fa; }
+.submission { display: grid; gap: 12px; }
+.submission__label { display: block; font-weight: 650; }
+.submission textarea, .submission input[type="file"] { display: block; width: 100%; margin-top: 6px; min-height: 44px; color: inherit; }
+.submission textarea { resize: vertical; padding: 8px; border: 1px solid #d9cfe9; border-radius: 10px; background: #fffdfd; }
+.submission input::file-selector-button { min-height: 43px; margin-right: 10px; border: 1px solid #d9cfe9; border-radius: 10px; background: #eee8f8; color: #4b3b70; font: inherit; cursor: pointer; }
+.submission__hint { margin: 0; }
+.submission__issues { margin: 0; color: #90324b; overflow-wrap: anywhere; }
+.submission__actions { justify-content: flex-end; }
+@media (max-width: 680px) {
+  .filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .filters select { min-height: 44px; }
+  .assignment { display: grid; }
+  .assignment__actions { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+  .assignment__actions button { min-height: 44px; }
+}
+

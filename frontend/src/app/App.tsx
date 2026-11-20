@@ -9,11 +9,14 @@ import { gradeOf } from '../features/sections/school';
 import { saveWorkspace, useWorkspace } from '../features/sections/workspaceStore';
 import type { ReviewChanges, ReviewDraft, ReviewMetric } from '../features/review/types';
 import { Shell } from '../layout/Shell';
-import { getPage } from './getPage';
+import { getRoute, routeFor, routeHash } from './getPage';
+import { defaultDemoStudent, demoParent, demoStudentAccounts, demoTeacher, sessionValue, type UserRole } from './demoAccounts';
+import { teacherMayReview } from '../features/cabinets/schoolData';
 import { LoadingView } from './LoadingView';
-import type { DashboardAction, DialogAction, Page } from './navigation';
-import { usePage } from './usePage';
+import type { CabinetPage, DashboardAction, DialogAction, Page } from './navigation';
+import { useRoute } from './usePage';
 
+const FamilyCabinet = lazy(async () => ({ default: (await import('../features/cabinets/FamilyCabinet')).FamilyCabinet }));
 const ReviewPage = lazy(async () => ({ default: (await import('../features/review/ReviewPage')).ReviewPage }));
 const MaterialsPage = lazy(async () => ({ default: (await import('../features/materials/MaterialsPage')).MaterialsPage }));
 const TasksPage = lazy(async () => ({ default: (await import('../features/tasks/TasksPage')).TasksPage }));
@@ -24,11 +27,29 @@ const ActionDialog = lazy(async () => ({ default: (await import('../features/sec
 const AdaptDialog = lazy(async () => ({ default: (await import('../features/materials/AdaptDialog')).AdaptDialog }));
 
 export const App = memo(function App() {
-  const page = usePage();
+  const route = useRoute();
+  const { role } = route;
+  const page = role === 'teacher' ? route.page : 'home';
+  const [studentAccountId, setStudentAccountId] = useState(() => sessionValue('urokai.demo.student'));
+  const studentAccount = demoStudentAccounts.find(({ id }) => id === studentAccountId) ?? defaultDemoStudent;
+  const account = role === 'teacher' ? demoTeacher : role === 'parent' ? demoParent : studentAccount;
+  const notificationsKey = 'urokai.demo.notifications.' + account.id;
+  const [noticePreferences, setNoticePreferences] = useState<Record<string, boolean>>({});
+  const familyNotifications = noticePreferences[account.id] ?? (sessionValue(notificationsKey) !== 'false');
+  const changeNotifications = (enabled: boolean) => {
+    sessionValue(notificationsKey, String(enabled));
+    setNoticePreferences((current) => ({ ...current, [account.id]: enabled }));
+  };
+  const changeStudentAccount = (id: string) => {
+    if (!demoStudentAccounts.some((candidate) => candidate.id === id)) return;
+    sessionValue('urokai.demo.student', id);
+    setStudentAccountId(id);
+  };
   const [action, setAction] = useState<{ name: DialogAction | 'adapt'; itemId?: string } | null>(null);
   const [prompt, setPrompt] = useState('');
   const [activeClassId, setActiveClassId] = useState(defaultClassId);
-  const { reviews } = useWorkspace();
+  const workspace = useWorkspace();
+  const reviews = workspace.reviews.filter(teacherMayReview);
   const [taskEntry, setTaskEntry] = useState<{ classroom: string; version: number; draft?: TaskDraft }>({ classroom: '', version: 0 });
   const [materialsClass, setMaterialsClass] = useState<{ name: string; type: DidacticType | '' }>({ name: '', type: '' });
   const [showAnnotations, setShowAnnotations] = useState(true);
@@ -36,13 +57,19 @@ export const App = memo(function App() {
   const [reviewAutoAdvance, setReviewAutoAdvance] = useState(true);
   const [reviewEdits, setReviewEdits] = useState<ReadonlyMap<string, Partial<ReviewDraft>>>(() => new Map());
   const pending = reviews.filter(({ status }) => status === 'pending');
-  useEffect(() => { if (page !== 'assistant') setPrompt(''); }, [page]);
+  useEffect(() => { if (role === 'teacher' && page !== 'assistant') setPrompt(''); }, [page, role]);
+  useEffect(() => {
+    sessionValue('urokai.demo.page.' + role, route.page);
+    const canonical = routeHash(role, route.page);
+    if (window.location.hash && window.location.hash !== canonical) window.history.replaceState(window.history.state, '', canonical);
+  }, [role, route.page]);
+  useEffect(() => { if (role !== 'teacher') setAction(null); }, [role]);
   useEffect(() => { void commitMaterialCatalog().catch(() => undefined); }, []);
 
   const updateReview = useCallback((id: string, changes: ReviewChanges) => {
     saveWorkspace((current) => {
       const original = current.reviews.find((work) => work.id === id);
-      if (!original) return current;
+      if (!original || !teacherMayReview(original)) return current;
       const work = { ...original, ...changes };
       const reviews = current.reviews.map((entry) => entry.id === id ? work : entry);
       if (!changes.status) return { ...current, reviews };
@@ -78,10 +105,30 @@ export const App = memo(function App() {
     setAction(null);
     if (next !== 'tasks') setTaskEntry((current) => current.classroom || current.draft ? { classroom: '', version: 0 } : current);
     if (next !== 'materials') setMaterialsClass((current) => current.name ? { name: '', type: '' } : current);
-    if (next !== getPage()) {
-      window.location.hash = `/${next}`;
+    const hash = routeHash('teacher', next);
+    if (window.location.hash !== hash) {
+      window.location.hash = hash;
       window.scrollTo(0, 0);
     }
+  }, []);
+  const navigateCabinet = useCallback((next: CabinetPage) => {
+    const currentRole = getRoute().role;
+    const target = routeFor(currentRole, next);
+    if (target.role === 'teacher') { navigate(target.page); return; }
+    const hash = routeHash(target.role, target.page);
+    if (window.location.hash !== hash) {
+      window.location.hash = hash;
+      window.scrollTo(0, 0);
+    }
+  }, [navigate]);
+  const switchRole = useCallback((next: UserRole) => {
+    const current = getRoute();
+    if (next === current.role) return;
+    sessionValue('urokai.demo.page.' + current.role, current.page);
+    const target = routeFor(next, sessionValue('urokai.demo.page.' + next) ?? 'home');
+    setAction(null);
+    window.location.hash = routeHash(target.role, target.page);
+    window.scrollTo(0, 0);
   }, []);
   const openPending = useCallback(() => {
     const first = reviews.find(({ status }) => status === 'pending');
@@ -131,10 +178,14 @@ export const App = memo(function App() {
 
   return (
     <>
-      <Shell page={page} reviewCount={pending.length} onNavigate={navigate} onAction={openAction}>
+      <Shell page={route.page} role={role} accountName={account.name} familyNotifications={familyNotifications}
+        onRole={switchRole} reviewCount={pending.length} onNavigate={navigateCabinet} onAction={openAction}>
         <Suspense fallback={<LoadingView />}>
-          {page === 'home'
-            ? <Dashboard onNavigate={navigate} onAction={openAction} onClass={openClass} onPending={openPending} reviews={pending} />
+          {route.role !== 'teacher' && account.role !== 'teacher'
+            ? <FamilyCabinet key={account.id} user={account} page={route.page} onNavigate={navigateCabinet}
+                onStudentAccount={changeStudentAccount} notifications={familyNotifications} onNotifications={changeNotifications} />
+            : page === 'home'
+            ? <Dashboard onAction={openAction} onClass={openClass} onPending={openPending} reviews={pending} />
             : page === 'review'
             ? <ReviewPage queue={reviews} activeId={activeReviewId} onWorkChange={setActiveReviewId}
                 edits={reviewEdits.get(activeReviewId)} onEdit={editReview} onUpdate={updateReview} onAction={openAction}
@@ -152,7 +203,7 @@ export const App = memo(function App() {
             : <SecondaryPage page={page} prompt={prompt} />}
         </Suspense>
       </Shell>
-      {action && (
+      {role === 'teacher' && action && (
         <Suspense fallback={null}>
           {action.name === 'adapt' ? <AdaptDialog materialId={action.itemId} onClose={closeAction} />
             : <ActionDialog action={action.name} itemId={action.itemId} onClose={closeAction} onNavigate={navigate} onAction={openAction}

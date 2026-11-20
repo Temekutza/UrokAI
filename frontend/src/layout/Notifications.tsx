@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { DashboardAction, Page } from '../app/navigation';
+import type { UserRole } from '../app/demoAccounts';
+import type { CabinetPage, DashboardAction } from '../app/navigation';
 import { workCount } from '../features/dashboard/workCount';
 import { useWorkspace } from '../features/sections/workspaceStore';
 import { formatTaskDate } from '../features/tasks/taskDates';
@@ -8,15 +9,27 @@ import styles from './Notifications.module.css';
 
 const reviewTime = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 
-export function Notifications({ page, onAction }: { page: Page; onAction: (action: DashboardAction, itemId?: string) => void }) {
+const familyItems = [
+  { page: 'grades', title: 'Оценки', detail: 'Журнал оценок за четверть', icon: 'graduation' },
+  { page: 'attendance', title: 'Посещаемость', detail: 'Дни посещения и пропуски', icon: 'calendar' },
+] as const;
+
+export function Notifications({ page, role, familyEnabled, onNavigate, onAction }: {
+  page: CabinetPage;
+  role: UserRole;
+  familyEnabled: boolean;
+  onNavigate: (page: CabinetPage) => void;
+  onAction: (action: DashboardAction, itemId?: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const { plans, preferences, reviews } = useWorkspace();
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const pending = preferences.notifications ? reviews.filter(({ status }) => status === 'pending') : [];
-  const reminders = plans.filter(({ kind }) => kind === 'reminder');
-  const count = Number(pending.length > 0) + reminders.filter(({ done }) => !done).length;
+  const teacher = role === 'teacher';
+  const pending = teacher && preferences.notifications ? reviews.filter(({ status }) => status === 'pending') : [];
+  const reminders = teacher ? plans.filter(({ kind }) => kind === 'reminder') : [];
+  const count = teacher ? Number(pending.length > 0) + reminders.filter(({ done }) => !done).length : familyEnabled ? familyItems.length : 0;
   const className = pending[0]?.className;
   const reviewDetail = [pending.every((work) => work.className === className) && className, workCount(pending.length)]
     .filter(Boolean).join(' · ');
@@ -27,7 +40,7 @@ export function Notifications({ page, onAction }: { page: Page; onAction: (actio
     trigger.current?.focus();
   };
 
-  useEffect(() => { setOpen(false); }, [page]);
+  useEffect(() => { setOpen(false); }, [page, role]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,16 +81,23 @@ export function Notifications({ page, onAction }: { page: Page; onAction: (actio
         <header className={styles.notifications__header}>
           <h2 id={`${panelId}-title`}>Уведомления</h2>
           <div className={styles.notifications__actions}>
-            <button type="button" aria-label="Добавить напоминание" title="Добавить напоминание" onClick={() => select('add-reminder')}>
+            {teacher && <button type="button" aria-label="Добавить напоминание" title="Добавить напоминание" onClick={() => select('add-reminder')}>
               <OutlineIcon name="plus" size={19} />
-            </button>
+            </button>}
             <button type="button" aria-label="Скрыть уведомления" title="Скрыть уведомления" onClick={close}>
               <OutlineIcon name="down" size={20} />
             </button>
           </div>
         </header>
         <div className={styles.notifications__body}>
-          {pending.length === 0 && reminders.length === 0 ? <p>Пока нет уведомлений.</p> : (
+          {!teacher && familyEnabled ? <ul className={styles.notifications__list}>
+            {familyItems.map((item) => <li key={item.page}>
+              <button type="button" className={styles.notifications__row} onClick={() => { close(); onNavigate(item.page); }}>
+                <span className={styles.notifications__icon}><OutlineIcon name={item.icon} size={22} /></span>
+                <span className={styles.notifications__copy}><strong>{item.title}</strong><span>{item.detail}</span></span>
+              </button>
+            </li>)}
+          </ul> : pending.length === 0 && reminders.length === 0 ? <p>Пока нет уведомлений.</p> : (
             <ul className={styles.notifications__list}>
               {pending.length > 0 && <li>
                 <button type="button" className={styles.notifications__row} onClick={() => select('pending-review')}>

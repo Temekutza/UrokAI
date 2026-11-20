@@ -1,5 +1,7 @@
 export const pages = ['home', 'materials', 'tasks', 'review', 'classes', 'documents', 'assistant', 'settings'] as const;
 export type Page = (typeof pages)[number];
+export type FamilyPage = 'home' | 'attendance' | 'grades' | 'tasks' | 'settings';
+export type CabinetPage = Page | FamilyPage;
 
 export type DashboardAction =
   | 'search' | 'pending-review' | 'profile' | 'lesson' | 'assignment' | 'upload'

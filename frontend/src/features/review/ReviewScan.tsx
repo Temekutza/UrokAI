@@ -1,4 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
+import { downloadAttachment } from '../sections/downloadAttachment';
+import { formatFileSize } from '../cabinets/assignments/submissionConfig';
 import { OutlineIcon } from '../../shared/OutlineIcon';
 import { ReviewSwitch } from './ReviewSwitch';
 import { ScanPreview } from './ScanPreview';
@@ -97,7 +99,14 @@ export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnot
       <div ref={viewport} className={styles.scan__viewport} data-zoomed={zoom > 100 || undefined} tabIndex={0} aria-label={work.scanUrl ? "Область скана" : "Текст работы"}>
         {work.scanUrl && <ScanPreview key={work.id} src={work.scanUrl} zoom={zoom} annotations={work.annotations}
           showAnnotations={showAnnotations} selectedId={selectedId} onSelect={onSelect} />}
-        {work.answer && <p className={styles.scan__answer}>{work.answer}</p>}
+        {work.answer && <p className={styles.scan__answer}>{work.submissionId && <strong>Комментарий ученика: </strong>}{work.answer}</p>}
+        {!!work.attachments?.length && <ul className={styles.scan__files} aria-label="Файлы работы">
+          {work.attachments.map(({ id, name, size, file }) => <li key={id}>
+            {file ? <button type="button" onClick={() => downloadAttachment(file)}>
+              <OutlineIcon name="download" size={17} /> {name} <small>{formatFileSize(size)}</small>
+            </button> : <span>{name} <small>{formatFileSize(size)}</small></span>}
+          </li>)}
+        </ul>}
       </div>
     </section>
   );

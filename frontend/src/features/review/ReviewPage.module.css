@@ -9,6 +9,10 @@
 .masthead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .masthead__receive { min-height: 42px; padding: 7px 12px; border: 1px solid #dcd6ea; border-radius: 11px; background: #fff; color: #2b2445; font-weight: 650; }
 .masthead__receive:hover { background: #eee8f8; }
+.scan__files { display: grid; gap: 7px; margin: 12px; padding: 0; list-style: none; }
+.scan__files button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; border: 1px solid #dcd4e9; border-radius: 9px; background: #fcfaff; overflow-wrap: anywhere; }
+.scan__files button:hover { background: #eee8f8; }
+.scan__files small { color: #615875; }
 .scan__answer { margin: 18px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: #19162a; background: #fff; border-radius: 12px; }
 .masthead {
   display: flex;

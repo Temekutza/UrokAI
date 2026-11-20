@@ -1,8 +1,10 @@
 import { memo, useCallback, useMemo, useState } from 'react';
+import { demoTeacher } from '../../app/demoAccounts';
 import { createId } from '../../shared/createId';
-import { ClassOptions } from '../sections/SchoolFields';
+import { TaskSelect } from './TaskSelect';
+import { namedOptions, taskClassOptions } from './TaskSchoolFields';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
-import { draftFromRequest, draftFromTemplate } from './createTaskDraft';
+import { blankTaskDraft, draftFromRequest, draftFromTemplate } from './createTaskDraft';
 import { TaskBuilder } from './TaskBuilder';
 import { TaskDialog, type TaskDialogState } from './TaskDialog';
 import { TaskMasthead } from './TaskMasthead';
@@ -42,6 +44,8 @@ export const TasksPage = memo(function TasksPage({ initialClass, initialDraft, o
   const clear = useCallback(() => setSelected(new Set()), []);
   const dismiss = useCallback(() => setFeedback(undefined), []);
   const openTemplates = useCallback((request: TaskRequest) => setDialog({ type: 'templates', request }), []);
+  const openManual = useCallback((request: TaskRequest) => setDialog({ type: 'edit', draft: blankTaskDraft(request) }), []);
+  const resetFilters = useCallback(() => { setUpcoming(false); setClassName(''); setSubject(''); clear(); }, [clear]);
   const generate = useCallback((request: TaskRequest) => {
     setDialog({ type: 'edit', draft: draftFromRequest(request), generated: true });
   }, []);
@@ -63,14 +67,20 @@ export const TasksPage = memo(function TasksPage({ initialClass, initialDraft, o
   }), []);
 
   const save = useCallback((draft: TaskDraft, id?: string) => {
-    const task = { ...draft, id: id ?? createId() };
-    saveWorkspace((current) => ({
-      ...current,
-      assignments: id ? current.assignments.map((entry) => entry.id === id ? task : entry) : [task, ...current.assignments],
-      plans: id ? current.plans.map((entry) => entry.id === id ? { ...entry,
-        title: draft.title, description: draft.description, className: draft.className, done: draft.status === 'completed',
-      } : entry) : current.plans,
-    }));
+    const taskId = id ?? createId();
+    saveWorkspace((current) => {
+      const previous = current.assignments.find((entry) => entry.id === id);
+      const classId = current.classes.find(({ name }) => name === draft.className)?.id;
+      const task: TaskAssignment = { ...draft, id: taskId, teacherId: previous?.teacherId ?? demoTeacher.id, ...(classId && { classId }) };
+      if (!classId) delete task.classId;
+      return {
+        ...current,
+        assignments: id ? current.assignments.map((entry) => entry.id === id ? task : entry) : [task, ...current.assignments],
+        plans: id ? current.plans.map((entry) => entry.id === id ? { ...entry,
+          title: draft.title, description: draft.description, className: draft.className, done: draft.status === 'completed',
+        } : entry) : current.plans,
+      };
+    });
     setFeedback({ text: draft.status === 'published' ? 'Задание опубликовано в деморежиме'
       : draft.status === 'draft' ? 'Черновик сохранён' : 'Изменения сохранены' });
   }, []);
@@ -100,20 +110,21 @@ export const TasksPage = memo(function TasksPage({ initialClass, initialDraft, o
   return (
     <div className={styles.tasks}>
       <TaskMasthead />
-      <TaskBuilder onGenerate={generate} onTemplates={openTemplates} initialClass={initialClass} />
+      <TaskBuilder onGenerate={generate} onManual={openManual} onTemplates={openTemplates} initialClass={initialClass} />
       <TaskTable assignments={visible} selected={selected} onToggle={toggle} onOpen={openTask}
-        onMenu={openMenu} onClear={clear} onDelete={confirmBulk}>
+        onMenu={openMenu} onClear={clear} onDelete={confirmBulk}
+        filtered={!!(upcoming || className || subject)} onResetFilters={resetFilters}>
         <div className={styles.tablePanel__filters}>
-          <div role="group" aria-label="Список заданий">
+          <div className={styles.tablePanel__tabs} role="group" aria-label="Список заданий">
             <button type="button" aria-pressed={!upcoming} onClick={() => { setUpcoming(false); clear(); }}>Все задания</button>
             <button type="button" aria-pressed={upcoming} onClick={() => { setUpcoming(true); clear(); }}>Запланированные</button>
           </div>
-          <label>Класс <select value={className} onChange={(event) => { setClassName(event.currentTarget.value); clear(); }}>
-            <option value="">Все классы</option><ClassOptions classes={classes} />
-          </select></label>
-          <label>Предмет <select value={subject} onChange={(event) => { setSubject(event.currentTarget.value); clear(); }}>
-            <option value="">Все предметы</option>{subjects.sort((a, b) => a.localeCompare(b, 'ru')).map((name) => <option key={name}>{name}</option>)}
-          </select></label>
+          <TaskSelect inline label="Класс" value={className}
+            options={[{ value: '', label: 'Все классы' }, ...taskClassOptions([...classes.map(({ name }) => name), ...assignments.map((task) => task.className), className])]}
+            onChange={(name) => { setClassName(name); clear(); }} />
+          <TaskSelect inline label="Предмет" value={subject}
+            options={[{ value: '', label: 'Все предметы' }, ...namedOptions(subjects.sort((a, b) => a.localeCompare(b, 'ru')))]}
+            onChange={(name) => { setSubject(name); clear(); }} />
         </div>
       </TaskTable>
       {feedback && <div className={styles.feedback}>

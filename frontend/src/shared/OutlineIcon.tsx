@@ -1,6 +1,8 @@
 import { memo } from 'react';
 
 const paths = {
+  person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M3 21v-2a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v2Z',
+  graduation: 'M2 8l10-5 10 5-10 5L2 8z M6 10v6c3 3 9 3 12 0v-6 M22 8v8',
   home: 'm2 10 10-8 10 8 M5 9v12h5v-7h4v7h5V9',
   folder: 'M3 6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   tasks: 'M16 4h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3 M8 3h8v4H8z M8 14l3 3 5-5',
@@ -42,6 +44,12 @@ const paths = {
   folderPlus: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3V7Zm9 3v6m-3-3h6',
   copy: 'M8 8h13v13H8zM16 4V3H3v13h1',
   tick: 'm3 13 6 6 12-13',
+  up: 'M12 20V4 M5 11l7-7 7 7',
+  download: 'M12 3v13 M7 11l5 5 5-5 M3 16v4h18v-4',
+  mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4 M9 22h6',
+  clip: 'M9 15l7-7a2 2 0 0 1 3 3l-9 9a4 4 0 0 1-6-6l10-10a5 5 0 0 1 7 7',
+  grip: 'M9 5h.1 M15 5h.1 M9 12h.1 M15 12h.1 M9 19h.1 M15 19h.1',
+  more: 'M5 12h.1 M12 12h.1 M19 12h.1',
 } as const;
 
 export type OutlineName = keyof typeof paths;

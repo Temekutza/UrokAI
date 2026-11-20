@@ -1,6 +1,10 @@
 import { demoDate } from '../../shared/demoDate';
+import { comparisonCriteria, comparisonQuestions } from './mockTasks';
 import { gradeOf } from '../sections/school';
-import { defaultCriteria, taskTypes, type TaskDraft, type TaskRequest, type TaskTemplate, type TaskType } from './types';
+import { defaultCriteria, type TaskDraft, type TaskRequest, type TaskTemplate, type TaskType } from './types';
+
+const comparisonTopic = /сравнен\p{L}*\s+дроб/iu;
+const suggestedDate = new Date(Date.parse(demoDate) + 5 * 86_400_000).toISOString().slice(0, 10);
 
 const instructions: Record<TaskType, string> = {
   homework: 'Запишите ответы и поясните ход выполнения.',
@@ -12,13 +16,12 @@ const instructions: Record<TaskType, string> = {
 function createDraft(request: TaskRequest, title: string, description: string): TaskDraft {
   const { className, subject, type, level } = request;
   const criteria = type === 'test' ? ['Дан ответ на каждый вопрос', 'Ответы соответствуют формулировкам вопросов'] : defaultCriteria;
-  return { title, description, className, subject, type, level, criteria: [...criteria], dueDate: demoDate, status: 'draft' };
+  return { title, topic: request.topic || title, description, className, subject, type, level, criteria: [...criteria], dueDate: suggestedDate, status: 'draft' };
 }
 
 export function draftFromTemplate(template: TaskTemplate, request: TaskRequest): TaskDraft {
   const title = request.topic ? `${template.title} · ${request.topic}`.slice(0, 100) : template.title;
-  const topic = request.topic ? `Тема «${request.topic}».\n\n` : '';
-  return createDraft({ ...request, type: template.id }, title, `${topic}${template.description}\n\n${levelInstructions[request.level]}`);
+  return createDraft({ ...request, type: template.id }, title, template.description);
 }
 
 const fractionQuestions = [
@@ -95,16 +98,41 @@ const primaryQuestions = [
   'Проверьте ответ на новом примере.',
 ];
 
+export function blankTaskDraft(request: TaskRequest): TaskDraft {
+  return { ...createDraft(request, request.topic, ''), criteria: [], dueDate: '', items: [] };
+}
+
+export function formatTaskDescription(items: readonly string[], intro: string, type: TaskType): string {
+  const body = items.map((text, index) => (type === 'cards' ? 'Карточка ' : '') + (index + 1) + '. ' + text).join('\n');
+  return [intro, body].filter(Boolean).join('\n\n');
+}
+
+export function readTaskContent(draft: TaskDraft): { items: readonly string[]; intro: string } {
+  if (draft.items) return { items: draft.items, intro: draft.instructions ?? '' };
+  const text = draft.description.trim();
+  const numbered = [...text.matchAll(/^(?:Карточка )?\d+[.)][ \t]+/gmu)];
+  if (!numbered.length) return { items: text ? [text] : [], intro: '' };
+  return {
+    intro: text.slice(0, numbered[0]?.index).trim(),
+    items: numbered.map((marker, index) => text.slice(marker.index + marker[0].length, numbered[index + 1]?.index).trim()),
+  };
+}
+
 export function draftFromRequest(request: TaskRequest): TaskDraft {
   const { topic, type, level } = request;
-  const title = `${taskTypes[type]} · ${topic}`.slice(0, 100);
+  const title = topic;
+  const compareFractions = request.subject === 'Математика' && comparisonTopic.test(topic);
   const primary = gradeOf(request.className) > 0 && gradeOf(request.className) <= 4;
-  const questions = primary ? primaryQuestions : /дроб/iu.test(topic) ? fractionQuestions
+  const questions = primary ? primaryQuestions : compareFractions ? [...comparisonQuestions, ...fractionQuestions] : /дроб/iu.test(topic) ? fractionQuestions
     : /климат|погод/iu.test(topic) ? weatherQuestions
     : /синтаксис|част[ия]м? речи/iu.test(topic) ? grammarQuestions : generalQuestions;
   const count = level === 'basic' ? 3 : level === 'advanced' ? 5 : 7;
-  const focus = levelInstructions[level];
-  const body = [...new Set([...questions, ...generalQuestions])].slice(0, count)
-    .map((question, index) => `${type === 'cards' ? 'Карточка ' : ''}${index + 1}. ${question}`).join('\n');
-  return createDraft(request, title, `Тема «${topic}». ${instructions[type]} ${focus}\n\n${body}`);
+  const items = [...new Set([...questions, ...generalQuestions])].slice(0, count);
+  const intro = compareFractions && !primary ? '' : instructions[type] + ' ' + levelInstructions[level];
+  return {
+    ...createDraft(request, title, formatTaskDescription(items, intro, type)),
+    items,
+    instructions: intro,
+    ...(compareFractions && !primary && { criteria: [...comparisonCriteria] }),
+  };
 }

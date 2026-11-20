@@ -1,6 +1,7 @@
 import type { MaterialCatalog } from '../materials/types';
 import type { TaskAssignment } from '../tasks/types';
 import type { ReviewMetric, ReviewWork } from '../review/types';
+import type { Submission } from '../cabinets/types';
 import type { SchoolDocument } from '../documents/types';
 import type { ClassStudent } from '../classes/types';
 
@@ -37,6 +38,7 @@ export interface Workspace {
   preferences: Preferences;
   assistantPrompt: string;
   reviews: ReviewWork[];
+  submissions: Submission[];
   reviewMetrics: ReviewMetric[];
   documents: SchoolDocument[];
 }

@@ -12,10 +12,11 @@ interface Props {
   onNext: () => void;
 }
 
-const describe = ({ status, draftSaved }: ReviewWork) => {
+const describe = (work: ReviewWork) => {
+  const { status, draftSaved } = work;
   if (draftSaved) return ' · черновик';
   if (status === 'completed') return ' · проверено';
-  if (status === 'recheck') return ' · на перепроверке';
+  if (status === 'recheck') return work.submissionId ? ' · на доработке' : ' · на перепроверке';
   return '';
 };
 

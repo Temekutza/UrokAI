@@ -1,3 +1,5 @@
+import type { SubmissionAttachment } from '../cabinets/types';
+
 export type Grade = 1 | 2 | 3 | 4 | 5;
 export type ReviewStatus = 'pending' | 'completed' | 'recheck';
 
@@ -35,6 +37,9 @@ export interface ReviewMetric {
 
 export interface ReviewWork {
   id: string;
+  teacherId?: string;
+  submissionId?: string;
+  attachments?: readonly SubmissionAttachment[];
   student: string;
   studentId?: string;
   subject?: string;

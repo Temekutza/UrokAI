@@ -149,7 +149,7 @@ export const ReviewCriteria = memo(function ReviewCriteria({
             {confirmLabel}<kbd>Enter</kbd>
           </button>
           <div className={styles.criteria__secondary}>
-            <button type="button" onClick={onRecheck}>Отправить на перепроверку</button>
+            <button type="button" onClick={onRecheck}>{work.submissionId ? 'Вернуть на доработку' : 'Отправить на перепроверку'}</button>
             <button type="button" onClick={onSaveDraft}>Сохранить черновик</button>
           </div>
         </div>

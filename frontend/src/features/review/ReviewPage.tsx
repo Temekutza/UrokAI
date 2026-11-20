@@ -109,7 +109,8 @@ export const ReviewPage = memo(function ReviewPage({
     }
     onUpdate(work.id, { grade: work.grade, comment: work.comment, annotations: work.annotations, ...(work.criteria ? { criteria: work.criteria } : {}), status, draftSaved: false });
     setError('');
-    const text = status === 'completed' ? 'Итоговая оценка сохранена' : 'Работа отправлена на перепроверку в деморежиме';
+    const text = status === 'completed' ? 'Итоговая оценка сохранена'
+      : work.submissionId ? 'Работа возвращена ученику на доработку в деморежиме' : 'Работа отправлена на перепроверку в деморежиме';
     const { id, grade, comment, annotations, criteria, draftSaved } = saved;
     const previous = { id, grade, comment, annotations, draftSaved, status: saved.status, ...(criteria ? { criteria } : {}) };
     setFeedback({

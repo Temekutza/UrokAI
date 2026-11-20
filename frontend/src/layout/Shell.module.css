@@ -2,9 +2,10 @@
 
 .shell {
   --shell-header-inset: 22px;
-  --shell-header-clearance: 196px;
+  --shell-header-clearance: 330px;
+  --shell-sidebar-width: clamp(142px, 11.2vw, 205px);
   display: grid;
-  grid-template-columns: 205px minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
   background:
     radial-gradient(ellipse at 65% 3%, #edecf2a6, transparent 42%),
@@ -32,29 +33,14 @@
   padding-bottom: 24px;
 }
 
-.shell[data-page="materials"] .shell__main {
-  padding-left: clamp(18px, 2.05vw, 34px);
-  padding-bottom: 18px;
-}
-
-.shell[data-page="tasks"] .shell__main {
-  padding-left: 25px;
-  padding-bottom: 44px;
-}
-
-.shell[data-page="review"] .shell__main {
-  padding-left: 23px;
-  padding-bottom: 44px;
-}
-
-.shell[data-page="classes"] .shell__main {
-  padding-left: 25px;
-  padding-right: 19px;
+.shell:is([data-role="parent"], [data-role="student"]) {
+  background: radial-gradient(ellipse at 77% 10%, #ecebf7ed, transparent 70%),
+    radial-gradient(ellipse at 2% 88%, #eeedf7, transparent 55%), #f5f3fa;
 }
 
 .shell__skip {
   position: fixed;
-  z-index: 2;
+  z-index: 7;
   top: 12px;
   left: 12px;
   padding: 10px 16px;
@@ -71,8 +57,7 @@
 
 @media (max-width: 1450px) {
   .shell__main {
-    padding-right: 20px;
-    padding-left: 24px;
+    padding-inline: 22px;
   }
 
   .shell[data-page="home"] .shell__main {
@@ -85,11 +70,14 @@
   .shell__main { padding-block-start: 60px; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 540px) {
+  :global(html):has(.shell) { scroll-padding-block-start: 60px; }
+
   .shell {
     --shell-header-inset: 12px;
+    --shell-header-clearance: 0px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .shell[data-page] .shell__main { padding-inline: 12px; }
+  .shell .shell__main { padding-block-start: 60px; padding-inline: 12px; }
 }

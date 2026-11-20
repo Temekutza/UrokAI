@@ -1,15 +1,16 @@
 import { memo, useCallback, useState } from 'react';
-import type { Page } from '../app/navigation';
+import type { UserRole } from '../app/demoAccounts';
+import type { CabinetPage } from '../app/navigation';
 import { OutlineIcon, type OutlineName } from '../shared/OutlineIcon';
 import styles from './Sidebar.module.css';
 
 interface NavigationItem {
-  page: Page;
+  page: CabinetPage;
   label: string;
   icon: OutlineName;
 }
 
-const mainLinks: readonly NavigationItem[] = [
+const teacherLinks: readonly NavigationItem[] = [
   { page: 'home', label: 'Главная', icon: 'home' },
   { page: 'materials', label: 'Материалы', icon: 'folder' },
   { page: 'tasks', label: 'Задания', icon: 'tasks' },
@@ -17,10 +18,17 @@ const mainLinks: readonly NavigationItem[] = [
   { page: 'classes', label: 'Классы', icon: 'users' },
 ];
 
+const parentLinks: readonly NavigationItem[] = [
+  { page: 'home', label: 'Главная', icon: 'home' },
+  { page: 'attendance', label: 'Посещаемость', icon: 'chart' },
+  { page: 'grades', label: 'Оценки', icon: 'graduation' },
+];
+const studentLinks: readonly NavigationItem[] = [...parentLinks, { page: 'tasks', label: 'Задания', icon: 'upload' }];
+
 interface SidebarLinkProps extends NavigationItem {
   current: boolean;
   badge?: number | undefined;
-  onNavigate: (page: Page) => void;
+  onNavigate: (page: CabinetPage) => void;
 }
 
 const SidebarLink = memo(function SidebarLink({
@@ -49,18 +57,19 @@ const SidebarLink = memo(function SidebarLink({
 });
 
 interface SidebarProps {
-  page: Page;
+  page: CabinetPage;
+  role: UserRole;
   reviewCount: number;
-  onNavigate: (page: Page) => void;
+  onNavigate: (page: CabinetPage) => void;
 }
 
-export const Sidebar = memo(function Sidebar({ page, reviewCount, onNavigate }: SidebarProps) {
+export const Sidebar = memo(function Sidebar({ page, role, reviewCount, onNavigate }: SidebarProps) {
   const [expanded, setExpanded] = useState(false);
-  const navigate = useCallback((next: Page) => { setExpanded(false); onNavigate(next); }, [onNavigate]);
+  const navigate = useCallback((next: CabinetPage) => { setExpanded(false); onNavigate(next); }, [onNavigate]);
   const navigateHome = useCallback(() => navigate('home'), [navigate]);
 
   return (
-    <aside className={styles.sidebar} data-expanded={expanded || undefined}>
+    <aside className={styles.sidebar} data-role={role} data-expanded={expanded || undefined}>
       <button type="button" className={styles.sidebar__brand} onClick={navigateHome}>
         <span className={styles.sidebar__book} aria-hidden="true">
           <span className={styles.sidebar__page} />
@@ -73,7 +82,7 @@ export const Sidebar = memo(function Sidebar({ page, reviewCount, onNavigate }: 
         <OutlineIcon name="list" size={21} />Меню
       </button>
       <nav className={styles.sidebar__navigation} id="main-navigation" aria-label="Навигация">
-        {mainLinks.map((link) => (
+        {(role === 'teacher' ? teacherLinks : role === 'parent' ? parentLinks : studentLinks).map((link) => (
           <SidebarLink
             key={link.page}
             page={link.page}
