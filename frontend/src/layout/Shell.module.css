@@ -1,0 +1,95 @@
+:global(html):has(.shell) { scrollbar-gutter: stable; }
+
+.shell {
+  --shell-header-inset: 22px;
+  --shell-header-clearance: 196px;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 65% 3%, #edecf2a6, transparent 42%),
+    radial-gradient(ellipse at 94% 89%, #eeedf5, transparent 56%),
+    linear-gradient(131deg, #f7f5f7, #f3f1f5 69%, #f4f3f7);
+}
+
+.shell__main {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 0 22px 62px 29px;
+}
+
+.shell__account {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: var(--shell-header-inset);
+}
+
+.shell[data-page="home"] .shell__main {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+
+.shell[data-page="materials"] .shell__main {
+  padding-left: clamp(18px, 2.05vw, 34px);
+  padding-bottom: 18px;
+}
+
+.shell[data-page="tasks"] .shell__main {
+  padding-left: 25px;
+  padding-bottom: 44px;
+}
+
+.shell[data-page="review"] .shell__main {
+  padding-left: 23px;
+  padding-bottom: 44px;
+}
+
+.shell[data-page="classes"] .shell__main {
+  padding-left: 25px;
+  padding-right: 19px;
+}
+
+.shell__skip {
+  position: fixed;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  transform: translateY(calc(-100% - 20px));
+  border-radius: 10px;
+  background: #164d49;
+  color: #fff;
+  font-weight: 700;
+}
+
+.shell__skip:focus {
+  transform: none;
+}
+
+@media (max-width: 1450px) {
+  .shell__main {
+    padding-right: 20px;
+    padding-left: 24px;
+  }
+
+  .shell[data-page="home"] .shell__main {
+    padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .shell { --shell-header-clearance: 0px; }
+  .shell__main { padding-block-start: 60px; }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    --shell-header-inset: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .shell[data-page] .shell__main { padding-inline: 12px; }
+}

@@ -2,16 +2,21 @@
 .env
 .env.*
 !.env.example
+!.env.*.example
 *.pem
 *.key
 *.jks
 keys/
+.npmrc.local
 
 # ОС и редакторы
 .DS_Store
 Thumbs.db
+Desktop.ini
 *.swp
 *~
+.idea/
+.vscode/
 
 # Python
 .venv/
@@ -29,16 +34,21 @@ htmlcov/
 # Web
 node_modules/
 dist/
+dist-ssr/
+.vite/
 .next/
 .nuxt/
 coverage/
 *.tsbuildinfo
+playwright-report/
+test-results/
+**/docs/materials-check/
+**/docs/ux-audit/
 
 # Android
 .gradle/
 local.properties
 *.iml
-.idea/
 captures/
 .externalNativeBuild/
 .cxx/
@@ -51,3 +61,5 @@ captures/
 build/
 out/
 *.log
+.run/
+backend/data/

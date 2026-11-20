@@ -1,0 +1,15 @@
+.account { display: flex; align-items: center; gap: 10px; }
+.account__icon, .account__profile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #0d1028;
+  background: transparent;
+}
+.account__icon:hover { background: #eeebf4; }
+.account__profile { background: linear-gradient(135deg, #d9e9ed, #b6d4d7); font-size: 17px; font-weight: 700; }
