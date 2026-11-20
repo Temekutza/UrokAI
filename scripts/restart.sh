@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# restart
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+"$ROOT/scripts/stop.sh"
+"$ROOT/scripts/deploy.sh"

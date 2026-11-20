@@ -100,6 +100,7 @@
     <string name="assistant_criterion">Учитель вводит какой то критерий проверки...</string>
     <string name="assistant_followup">Уточните критерии или задайте вопрос...</string>
     <string name="assistant_disclaimer">ИИ предлагает. Вы принимаете решение.</string>
+    <string name="assistant_offline">Локальный AI сейчас не отвечает. Проверьте, что backend запущен на порту 8001.</string>
     <string name="assistant_grade_disclaimer">ИИ предлагает оценку. Вы принимаете решение.</string>
     <string name="assistant_you">Вы</string>
     <string name="assistant_criterion_stub">&lt;Здесь будет критерий оценивания от учителя&gt;</string>

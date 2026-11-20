@@ -1,5 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DashboardAction } from '../../app/navigation';
+import { checkSubmission } from '../../shared/backend';
 import { ReviewCriteria } from './ReviewCriteria';
 import { ReviewQueue } from './ReviewQueue';
 import { ReviewScan } from './ReviewScan';
@@ -32,6 +33,7 @@ export const ReviewPage = memo(function ReviewPage({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>();
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
   const focusOnChange = useRef(false);
@@ -121,6 +123,26 @@ export const ReviewPage = memo(function ReviewPage({
       choose(nextPending.id);
     }
   }, [autoAdvance, choose, nextPending, onUpdate, saved, work]);
+  const runCheck = useCallback(() => {
+    if (!work) return;
+    setChecking(true);
+    setError('');
+    const labels = (work.criteria ?? []).map((item) => item.label);
+    const scan = work.scanUrl
+      ? fetch(work.scanUrl).then((response) => response.blob()).then((blob) => new File([blob], 'scan.jpg', { type: blob.type || 'image/jpeg' }))
+      : Promise.resolve(undefined);
+    scan
+      .then((file) => checkSubmission(work.answer ?? '', file, labels))
+      .then((result) => {
+        if (!workId) return;
+        onEdit(workId, { comment: [result.title, ...result.items].join('\n') });
+        setFeedback({ text: 'Модель проверила работу. Замечания записаны в комментарий.' });
+      })
+      .catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : 'Проверка сейчас не выполнилась.');
+      })
+      .finally(() => setChecking(false));
+  }, [onEdit, work, workId]);
   const confirm = useCallback(() => finish('completed'), [finish]);
   const recheck = useCallback(() => finish('recheck'), [finish]);
   const undo = useCallback(() => {
@@ -149,7 +171,7 @@ export const ReviewPage = memo(function ReviewPage({
   return (
     <div className={styles.review}>
       <header className={styles.masthead}><h1>Проверка работ</h1><div className={styles.masthead__actions}>
-        <button type="button" className={styles.masthead__receive} onClick={() => onAction('receive-work')}>Демо: поступление работы</button>
+        <button type="button" className={styles.masthead__receive} onClick={() => onAction('receive-work')}>Загрузить свою работу</button>
         <button type="button" className={styles.masthead__receive} onClick={() => onAction('review-metrics')}>Метрики ИИ</button>
       </div></header>
       <section ref={root} className={styles.workspace} aria-label="Конвейер проверки" onKeyDown={handleHotkeys}>
@@ -160,7 +182,7 @@ export const ReviewPage = memo(function ReviewPage({
               onShowAnnotations={onShowAnnotations} onSelect={selectFromScan} />
             <ReviewCriteria key={work.id} work={work} selectedId={selectedId} error={error} autoAdvance={autoAdvance}
               confirmLabel={confirmLabel} onGrade={setGrade} onComment={setComment} onSelect={select} onAnnotation={annotate}
-              onCriterion={changeCriterion} onConfirm={confirm} onRecheck={recheck} onSaveDraft={saveDraft} onAutoAdvance={onAutoAdvance} onShowOnScan={showOnScan} />
+              onCriterion={changeCriterion} onConfirm={confirm} onRecheck={recheck} onSaveDraft={saveDraft} onCheck={runCheck} checking={checking} onAutoAdvance={onAutoAdvance} onShowOnScan={showOnScan} />
           </div>
         </> : <div className={styles.workspace__empty} role="status">В очереди пока нет работ.</div>}
       </section>

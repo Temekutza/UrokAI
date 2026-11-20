@@ -26,6 +26,23 @@ EXPECTED_NULLABLE = {
         "answer": True,
         "grade": True,
     },
+    "cabinet_files": {
+        "file_id": False,
+        "original_name": False,
+        "stored_name": False,
+        "media_type": False,
+        "size_bytes": False,
+        "kind": False,
+        "created_at": False,
+    },
+    "cabinet_notes": {
+        "note_id": False,
+        "kind": False,
+        "prompt": False,
+        "answer": True,
+        "provider": True,
+        "created_at": False,
+    },
 }
 
 EXPECTED_FOREIGN_KEYS = {

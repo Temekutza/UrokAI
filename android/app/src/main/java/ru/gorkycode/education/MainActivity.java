@@ -654,12 +654,28 @@ public class MainActivity extends AppCompatActivity {
         });
         form.send.setOnClickListener(v -> {
             String message = text(form.input.getText());
-            if (message.isEmpty()) return;
-            addLine(form, getString(R.string.assistant_you), message);
-            addLine(form, getString(R.string.assistant_title), getString(review
-                    ? R.string.assistant_reply_noted
-                    : R.string.assistant_ask_work));
+            if (message.isEmpty() || form.send.getTag() != null) return;
+            form.send.setTag("busy");
             form.input.setText("");
+            addLine(form, getString(R.string.assistant_you), message);
+            String context = item == null ? null : item.studentName + ", " + item.topic;
+            AssistantClient.ask(message, context, new AssistantClient.Callback() {
+                @Override
+                public void onReply(String title, String text) {
+                    runOnUiThread(() -> {
+                        form.send.setTag(null);
+                        addLine(form, getString(R.string.assistant_title), title + "\n" + text);
+                    });
+                }
+
+                @Override
+                public void onError() {
+                    runOnUiThread(() -> {
+                        form.send.setTag(null);
+                        addLine(form, getString(R.string.assistant_title), getString(R.string.assistant_offline));
+                    });
+                }
+            });
         });
         form.accept.setOnClickListener(v -> {
             if (item == null) return;

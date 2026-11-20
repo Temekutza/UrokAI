@@ -28,13 +28,15 @@ interface Props {
   onConfirm: () => void;
   onRecheck: () => void;
   onSaveDraft: () => void;
+  onCheck: () => void;
+  checking: boolean;
   onAutoAdvance: (value: boolean) => void;
   onShowOnScan: (id: string) => void;
 }
 
 export const ReviewCriteria = memo(function ReviewCriteria({
   work, selectedId, error, autoAdvance, confirmLabel, onGrade, onCriterion, onComment, onSelect, onAnnotation, onConfirm,
-  onRecheck, onSaveDraft, onAutoAdvance, onShowOnScan,
+  onRecheck, onSaveDraft, onCheck, checking, onAutoAdvance, onShowOnScan,
 }: Props) {
   const { reviewMetrics } = useWorkspace();
   const [showHelp, setShowHelp] = useState(false);
@@ -150,6 +152,7 @@ export const ReviewCriteria = memo(function ReviewCriteria({
           </button>
           <div className={styles.criteria__secondary}>
             <button type="button" onClick={onRecheck}>Отправить на перепроверку</button>
+            <button type="button" onClick={onCheck} disabled={checking}>{checking ? 'Проверяем' : 'Проверить с ИИ'}</button>
             <button type="button" onClick={onSaveDraft}>Сохранить черновик</button>
           </div>
         </div>

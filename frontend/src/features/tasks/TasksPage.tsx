@@ -2,13 +2,14 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { createId } from '../../shared/createId';
 import { ClassOptions } from '../sections/SchoolFields';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
+import { requestAssistant } from '../../shared/backend';
 import { draftFromRequest, draftFromTemplate } from './createTaskDraft';
 import { TaskBuilder } from './TaskBuilder';
 import { TaskDialog, type TaskDialogState } from './TaskDialog';
 import { TaskMasthead } from './TaskMasthead';
 import { TaskTable } from './TaskTable';
 import { upcomingTasks } from './taskDates';
-import { defaultCriteria, type TaskAssignment, type TaskDraft, type TaskStatus, type TaskTemplate, type TaskRequest } from './types';
+import { defaultCriteria, taskLevels, taskTypes, type TaskAssignment, type TaskDraft, type TaskStatus, type TaskTemplate, type TaskRequest } from './types';
 import styles from './TasksPage.module.css';
 
 interface DeletedTask {
@@ -43,7 +44,23 @@ export const TasksPage = memo(function TasksPage({ initialClass, initialDraft, o
   const dismiss = useCallback(() => setFeedback(undefined), []);
   const openTemplates = useCallback((request: TaskRequest) => setDialog({ type: 'templates', request }), []);
   const generate = useCallback((request: TaskRequest) => {
-    setDialog({ type: 'edit', draft: draftFromRequest(request), generated: true });
+    setFeedback({ text: 'ИИ готовит задание. Это может занять до минуты.' });
+    const prompt = `Составь ${taskTypes[request.type].toLowerCase()} для класса ${request.className || 'без указания'}, предмет «${request.subject || 'не указан'}», тема «${request.topic}», уровень «${taskLevels[request.level]}». Дай 5–7 вопросов, которые ученик может выполнить.`;
+    requestAssistant(prompt, 'ollama')
+      .then((result) => {
+        const draft = draftFromRequest(request);
+        const body = result.items.map((item, index) => `${index + 1}. ${item}`).join('\n');
+        setDialog({
+          type: 'edit',
+          draft: { ...draft, title: result.title || draft.title, description: `Тема «${request.topic}».\n\n${body}` },
+          generated: true,
+        });
+        setFeedback({ text: 'Задание составлено моделью. Его можно поправить и сохранить.' });
+      })
+      .catch((error: unknown) => {
+        setDialog({ type: 'edit', draft: draftFromRequest(request), generated: true });
+        setFeedback({ text: error instanceof Error ? `${error.message} Показан черновик по шаблону.` : 'Модель не ответила. Показан черновик по шаблону.' });
+      });
   }, []);
   const openTemplate = useCallback((template: TaskTemplate, request: TaskRequest) => {
     setDialog({ type: 'edit', draft: draftFromTemplate(template, request) });

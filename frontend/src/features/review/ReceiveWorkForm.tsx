@@ -4,6 +4,7 @@ import { studentName } from '../classes/studentData';
 import { ClassOptions } from '../sections/SchoolFields';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
 import styles from '../sections/sections.module.css';
+import { checkSubmission } from '../../shared/backend';
 import { checkCriteria } from './rubric';
 import type { ReviewWork } from './types';
 
@@ -13,6 +14,7 @@ export function ReceiveWorkForm({ taskId, onReceived }: { taskId: string | undef
   const [classId, setClassId] = useState(() => classes.find(({ name }) => name === preset?.className)?.id ?? '');
   const [assignmentId, setAssignmentId] = useState(preset?.id ?? '');
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
   const current = classes.find(({ id }) => id === classId);
   const active = students.filter((student) => student.classId === classId && !student.archived);
   const available = assignments.filter((task) => task.className === current?.name
@@ -32,22 +34,33 @@ export function ReceiveWorkForm({ taskId, onReceived }: { taskId: string | undef
       setError('Выберите изображение JPG, PNG или WebP.');
       return;
     }
-    const work: ReviewWork = {
-      id: createId(), student: studentName(student), studentId: student.id, className: current.name, title: assignment.title,
-      assignmentId, subject: assignment.subject ?? '', receivedAt: new Date().toISOString(), answer: text,
-      criteria: checkCriteria(assignment.criteria, text), grade: null, status: 'pending', draftSaved: false,
-      scanUrl: scan ? URL.createObjectURL(scan) : '', comment: '', annotations: [],
-    };
-    saveWorkspace((current) => ({
-      ...current, reviews: [work, ...current.reviews],
-      students: current.students.map((item) => item.id === student.id ? { ...item, lastActivity: work.receivedAt ?? null } : item),
-    }));
-    onReceived(work.id);
+    const criteria = assignment.criteria ?? [];
+    setPending(true);
+    setError('');
+    checkSubmission(text, scan, criteria)
+      .then((result) => {
+        const note = [result.title, ...result.items].filter(Boolean).join('\n');
+        const work: ReviewWork = {
+          id: createId(), student: studentName(student), studentId: student.id, className: current.name, title: assignment.title,
+          assignmentId, subject: assignment.subject ?? '', receivedAt: new Date().toISOString(), answer: text,
+          criteria: checkCriteria(criteria, text), grade: null, status: 'pending', draftSaved: false,
+          scanUrl: scan ? URL.createObjectURL(scan) : '', comment: note, annotations: [],
+        };
+        saveWorkspace((state) => ({
+          ...state, reviews: [work, ...state.reviews],
+          students: state.students.map((item) => item.id === student.id ? { ...item, lastActivity: work.receivedAt ?? null } : item),
+        }));
+        onReceived(work.id);
+      })
+      .catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : 'Проверка сейчас не выполнилась.');
+      })
+      .finally(() => setPending(false));
   };
 
   return (
     <form className={styles.section__form} onSubmit={submit}>
-      <p className={styles.section__meta}>Сдача от имени ученика в деморежиме. После отправки работа сразу поступит в очередь учителя.</p>
+      <p className={styles.section__meta}>Загрузите свою работу: текст, фото страницы или оба варианта. Backend отправит её в модель, замечания появятся в комментарии проверки.</p>
       <label className={styles.section__field}>Класс
         <select className={styles.section__input} value={classId} required
           onChange={(event) => { setClassId(event.currentTarget.value); setAssignmentId(''); setError(''); }}>
@@ -74,7 +87,7 @@ export function ReceiveWorkForm({ taskId, onReceived }: { taskId: string | undef
         <input className={styles.section__input} name="scan" type="file" accept="image/jpeg,image/png,image/webp" />
       </label>
       {error && <p className={styles.section__error} role="alert">{error}</p>}
-      <button className={styles.section__primary} type="submit">Сдать работу</button>
+      <button className={styles.section__primary} type="submit" disabled={pending}>{pending ? 'Проверяем' : 'Сдать и проверить'}</button>
     </form>
   );
 }
