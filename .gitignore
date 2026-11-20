@@ -1,0 +1,29 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Local environment and package credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc.local
+
+# Logs, browser test output, and local UX artifacts
+*.log
+playwright-report/
+test-results/
+**/docs/materials-check/
+**/docs/ux-audit/
+
+# Editor and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp

@@ -1,0 +1,48 @@
+.form__fields {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #e7e1ef;
+  border-radius: 15px;
+  background: #f1eef7;
+}
+
+.form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.form__fields :is(input, select) {
+  min-height: 44px;
+}
+
+.form__fields [aria-invalid='true'] {
+  border-color: #a7485a;
+}
+
+.form__optional {
+  color: #625975;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.form__footer .form__submit {
+  min-height: 44px;
+  background: #544d7d;
+}
+
+.form__footer .form__submit:hover {
+  background: #423961;
+}
+
+@media (max-width: 440px) {
+  .form__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
