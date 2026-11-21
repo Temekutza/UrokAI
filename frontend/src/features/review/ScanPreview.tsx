@@ -4,6 +4,7 @@ import styles from './ReviewPage.module.css';
 
 interface Props {
   src: string;
+  kind?: 'image' | 'pdf';
   zoom: number;
   annotations: readonly Annotation[];
   showAnnotations: boolean;
@@ -11,7 +12,7 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
-export const ScanPreview = memo(function ScanPreview({ src, zoom, annotations, showAnnotations, selectedId, onSelect }: Props) {
+export const ScanPreview = memo(function ScanPreview({ src, kind = 'image', zoom, annotations, showAnnotations, selectedId, onSelect }: Props) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const select = useCallback((event: MouseEvent<HTMLButtonElement>) => {
@@ -30,7 +31,9 @@ export const ScanPreview = memo(function ScanPreview({ src, zoom, annotations, s
   return (
     <div className={styles.scan__stage}>
       <div className={styles.scan__paper} style={{ '--paper-zoom': zoom / 100 } as CSSProperties}>
-        <img key={attempt} className={styles.scan__image} src={src} alt="Скан ученической работы" width={720} height={1000} onError={fail} />
+        {kind === 'pdf'
+          ? <iframe key={attempt} className={styles.scan__image} src={src} title="PDF ученической работы" />
+          : <img key={attempt} className={styles.scan__image} src={src} alt="Скан ученической работы" width={720} height={1000} onError={fail} />}
         {showAnnotations && annotations.map(({ id, x, y, width, height, label, status }, index) => (
           <button key={id} type="button" tabIndex={-1} className={styles.scan__annotation} value={id}
             aria-label={`Фрагмент ${index + 1}. ${label}`} aria-pressed={id === selectedId} data-status={status} data-selected-fragment={id === selectedId || undefined}

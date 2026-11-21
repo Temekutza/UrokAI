@@ -1,5 +1,7 @@
 import { createId } from '../../shared/createId';
+import { textMatches } from '../../shared/fuzzySearch';
 import { adaptationFileError, type AdaptationResult } from './adaptation';
+import { commitMaterialCatalog } from './catalogStorage';
 import { materialTypes, materialUses, type Material, type MaterialCatalog, type MaterialSort, type MaterialType } from './types';
 
 const sorters: Record<MaterialSort, (left: Material, right: Material) => number> = {
@@ -18,12 +20,11 @@ export interface MaterialFilters {
 export const emptyMaterialFilters: MaterialFilters = { type: '', className: '', subject: '', folder: '' };
 
 export function findMaterials(catalog: MaterialCatalog, filters: MaterialFilters, query: string, sort: MaterialSort) {
-  const normalized = query.trim().toLocaleLowerCase('ru');
   return catalog.items.filter((item) => (!filters.type || item.type === filters.type)
     && (!filters.className || item.className === filters.className || filters.className === '-' && !item.className)
     && (!filters.subject || item.subject === filters.subject)
     && (!filters.folder || (item.folderId ?? '-') === filters.folder)
-    && item.title.toLocaleLowerCase('ru').includes(normalized)).sort(sorters[sort]);
+    && textMatches(query, [item.title, item.subject, item.className, item.description].filter(Boolean).join(' '))).sort(sorters[sort]);
 }
 
 const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -46,9 +47,14 @@ export const createMaterialFromFile = (file: File, modifiedAt: number, folderId:
   };
 };
 
-export const canAdaptMaterial = (item: Material) => item.file
-  ? item.file.type === 'text/plain' || /\.txt$/iu.test(item.file.name) || !adaptationFileError(item.file)
-  : !!(item.content || item.description.trim() || import.meta.env.VITE_MATERIAL_ADAPTATION_MODE === 'api');
+export const canAdaptMaterial = (item: Material) => {
+  if (item.imported) return item.textStatus === 'extracted' && !!item.sourceText?.trim();
+  return item.file
+    ? item.file.type === 'text/plain' || /\.txt$/iu.test(item.file.name) || !adaptationFileError(item.file)
+    : !!(item.content || item.description.trim() || import.meta.env.VITE_MATERIAL_ADAPTATION_MODE === 'api');
+};
+
+export const librarySourceText = (item: Material) => (item.sourceText || item.description).slice(0, 8000);
 
 export function withMaterialContent(item: Material, content: AdaptationResult): Material {
   const text = [content.title, ...content.sections.map((section) => `${section.title}\n${section.items.map((line, index) => `${index + 1}. ${line}`).join('\n')}`)].join('\n\n');
@@ -72,3 +78,10 @@ export const putLessonMaterial = (catalog: MaterialCatalog,
   };
   return { ...catalog, items: [item, ...catalog.items.filter((entry) => entry.id !== id)] };
 };
+
+export async function storeGeneratedMaterial(item: Material) {
+  await commitMaterialCatalog((catalog) => ({
+    ...catalog,
+    items: [item, ...catalog.items.filter((entry) => entry.id !== item.id)],
+  }));
+}

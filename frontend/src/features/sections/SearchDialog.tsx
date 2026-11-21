@@ -1,6 +1,8 @@
 import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import type { DashboardAction, Page } from '../../app/navigation';
+import { textMatches } from '../../shared/fuzzySearch';
 import { useDebounce } from '../../shared/useDebounce';
+import { VoiceField } from '../../shared/VoiceButton';
 import { searchEntries } from './demoContent';
 import { useWorkspace } from './workspaceStore';
 import styles from './sections.module.css';
@@ -37,7 +39,7 @@ type Props = Pick<ResultProps, 'onDone' | 'onAction' | 'onClass'>;
 
 export const SearchDialog = memo(function SearchDialog({ onDone, onAction, onClass }: Props) {
   const [value, setValue] = useState('');
-  const query = useDebounce(value, 200).trim().toLocaleLowerCase('ru');
+  const query = useDebounce(value, 200).trim();
   const { plans, assignments, materialCatalog, classes } = useWorkspace();
   const change = useCallback((event: ChangeEvent<HTMLInputElement>) => setValue(event.currentTarget.value), []);
   const results = useMemo(() => {
@@ -56,13 +58,15 @@ export const SearchDialog = memo(function SearchDialog({ onDone, onAction, onCla
         .map(({ title, className, subject }): Result => ({ title, detail: [subject, className].filter(Boolean).join(' · '), page: 'materials' })),
       ...classes.map((group): Result => ({ title: group.name, detail: group.note, page: 'classes', classId: group.id })),
     ];
-    return items.filter(({ title, detail }) => `${title} ${detail}`.toLocaleLowerCase('ru').includes(query));
+    return items.filter(({ title, detail }) => textMatches(query, `${title} ${detail}`));
   }, [assignments, materialCatalog, classes, plans, query]);
 
   return (
     <div className={styles.section__form}>
-      <input className={styles.section__input} type="search" value={value} onChange={change}
-        aria-label="Поиск по разделам и материалам" placeholder="Название, предмет или класс" />
+      <VoiceField>
+        <input className={styles.section__input} type="search" value={value} onChange={change}
+          aria-label="Поиск по разделам и материалам" placeholder="Название, предмет или класс" />
+      </VoiceField>
       <div className={styles.section__scroll} aria-live="polite">
         {results.length ? results.map((result) => (
           <ResultRow key={`${result.title}-${result.page}-${result.detail}`} {...result} onDone={onDone} onAction={onAction} onClass={onClass} />

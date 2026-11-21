@@ -10,9 +10,7 @@ interface AttentionItem {
   description: string;
 }
 
-const attentionItems: readonly AttentionItem[] = [
-  { action: 'resume-lesson', title: 'Продолжить урок «Климат России»', description: '7Б · Черновик' },
-];
+const attentionItems: readonly AttentionItem[] = [];
 
 interface AttentionRowProps extends AttentionItem {
   onSelect: (action: AttentionItem['action']) => void;

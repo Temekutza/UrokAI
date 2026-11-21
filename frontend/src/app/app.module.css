@@ -5,3 +5,37 @@
   place-items: center;
   color: #56536f;
 }
+
+.signedOut {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f6f4fa;
+  color: #16162c;
+}
+
+.signedOut section {
+  width: min(420px, 100%);
+  padding: 28px 24px;
+  border: 1px solid #e6e0ef;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 34px #29223e14;
+}
+
+.signedOut h1 { margin: 0 0 8px; font-size: 28px; }
+.signedOut p { margin: 0 0 18px; color: #514c68; }
+
+.signedOut__password { display: grid; gap: 6px; margin: 0 0 14px; font-weight: 640; }
+.signedOut__password input { min-height: 44px; padding: 6px 12px; border: 1px solid #d8d0e7; border-radius: 11px; font: inherit; }
+.signedOut button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #286f69;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}

@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { Page } from '../../app/navigation';
 import { createId } from '../../shared/createId';
+import { DateField } from '../../shared/DateField';
+import { VoiceField } from '../../shared/VoiceButton';
 import { putLessonMaterial } from '../materials/catalog';
 import { commitMaterialCatalog } from '../materials/catalogStorage';
 import { drafts, type DraftAction } from './demoContent';
@@ -9,9 +11,10 @@ import type { Plan } from './types';
 import { saveWorkspace, useWorkspace } from './workspaceStore';
 import styles from './sections.module.css';
 
-export function DraftForm({ action, itemId, onDone, onReminder }: {
+export function DraftForm({ action, itemId, seed, onDone, onReminder }: {
   action: DraftAction;
   itemId: string | undefined;
+  seed?: { title: string; description: string } | undefined;
   onDone: (page: Page) => void;
   onReminder: () => void;
 }) {
@@ -59,18 +62,16 @@ export function DraftForm({ action, itemId, onDone, onReminder }: {
   return (
     <form className={styles.section__form} onSubmit={submit}>
       <label className={styles.section__field}>Название
-        <input className={styles.section__input} name="title" defaultValue={prior?.title} maxLength={100} required />
+        <VoiceField><input className={styles.section__input} name="title" defaultValue={seed?.title ?? prior?.title} maxLength={100} required /></VoiceField>
       </label>
       {!reminder && <div className={styles.section__school}>
         <SchoolFields className={className} subject={subject} onClass={setClassName} onSubject={setSubject} required />
       </div>}
       <label className={styles.section__field}>{reminder ? 'Описание' : 'План урока'}
-        <textarea className={styles.section__input} name="description" rows={4} defaultValue={prior?.description} maxLength={4000} />
+        <VoiceField><textarea className={styles.section__input} name="description" rows={4} defaultValue={seed?.description ?? prior?.description} maxLength={4000} /></VoiceField>
       </label>
       {reminder && <>
-        <label className={styles.section__field}>Дата напоминания
-          <input className={styles.section__input} type="date" name="remindAt" defaultValue={prior?.remindAt} />
-        </label>
+        <DateField label="Дата напоминания" name="remindAt" defaultValue={prior?.remindAt ?? ''} />
         {prior && <label className={styles.section__check}><input type="checkbox" name="done" defaultChecked={prior.done} /> Выполнено</label>}
       </> }
       {error && <p className={styles.section__error} role="alert">{error}</p>}

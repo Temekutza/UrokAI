@@ -33,20 +33,12 @@ start_service() {
   local dir="$2"
   local health="$3"
   shift 3
-  if [[ "$name" == "ai" ]]; then
-    local current
-    current="$(curl -fsS "$health" 2>/dev/null || true)"
-    if [[ "$current" == *'"provider":"ollama"'* ]]; then
-      echo "$name уже отвечает моделью"
-      return 0
-    fi
-    if [[ -f "$RUN/$name.pid" ]]; then
-      kill "$(cat "$RUN/$name.pid")" >/dev/null 2>&1 || true
-      rm -f "$RUN/$name.pid"
-    fi
+  if [[ -f "$RUN/$name.pid" ]]; then
+    kill "$(cat "$RUN/$name.pid")" >/dev/null 2>&1 || true
+    rm -f "$RUN/$name.pid"
   elif curl -fsS "$health" >/dev/null 2>&1; then
-    echo "$name уже отвечает"
-    return 0
+    echo "$name отвечает вне managed-процесса; deployment остановлен, чтобы не оставить stale code" >&2
+    return 1
   fi
   (
     cd "$dir"

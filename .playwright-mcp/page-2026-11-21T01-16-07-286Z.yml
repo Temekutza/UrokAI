@@ -1,0 +1,128 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - button "Поиск" [ref=e16] [cursor=pointer]:
+          - img [ref=e17]
+        - 'button "Уведомления: 1" [ref=e20] [cursor=pointer]':
+          - img [ref=e21]
+          - generic [ref=e23]: "1"
+        - button "Профиль · Анна Соколова" [ref=e24] [cursor=pointer]: АС
+        - button "Выйти" [ref=e25] [cursor=pointer]:
+          - img [ref=e26]
+    - generic [ref=e28]:
+      - generic [ref=e29]:
+        - heading "Проверка работ" [level=1] [ref=e30]
+        - button "Загрузить работу" [ref=e32] [cursor=pointer]
+      - region "Конвейер проверки" [ref=e33]:
+        - region "Очередь работ" [ref=e34]:
+          - generic [ref=e35]:
+            - heading "Доли" [level=2] [ref=e36]
+            - paragraph [ref=e37]: 3Д · Математика
+          - generic [ref=e38]:
+            - combobox "Работа ученика" [ref=e41] [cursor=pointer]:
+              - generic [ref=e42]: Максим Петров · Доли
+              - img
+            - generic [ref=e43]:
+              - button "Предыдущая работа" [disabled] [ref=e44]:
+                - img [ref=e45]
+              - button "Следующая работа" [ref=e47] [cursor=pointer]:
+                - img [ref=e48]
+            - generic [ref=e50]:
+              - status [ref=e51]: 1 из 2 работ
+              - progressbar "Позиция в очереди" [ref=e52]
+        - generic [ref=e53]:
+          - region "Работа ученика" [ref=e54]:
+            - generic [ref=e55]:
+              - heading "Работа ученика" [level=2] [ref=e56]
+              - generic [ref=e57]:
+                - group "Страницы скана" [ref=e58]:
+                  - button "Предыдущая страница" [disabled] [ref=e59]:
+                    - img [ref=e60]
+                  - generic [ref=e62]: 1 из 1
+                  - button "Следующая страница" [disabled] [ref=e63]:
+                    - img [ref=e64]
+                - group "Масштаб скана" [ref=e66]:
+                  - button "Уменьшить масштаб" [ref=e67] [cursor=pointer]:
+                    - img [ref=e68]
+                  - combobox "Масштаб скана" [ref=e71] [cursor=pointer]:
+                    - generic [ref=e72]: 100%
+                    - img [ref=e74]
+                  - button "Увеличить масштаб" [ref=e76] [cursor=pointer]:
+                    - img [ref=e77]
+            - generic "Область скана" [ref=e79]:
+              - img "Скан ученической работы" [ref=e82]
+          - generic [ref=e83]:
+            - region "Критерии проверки" [ref=e84]:
+              - heading "Критерии проверки" [level=2] [ref=e85]
+              - list [ref=e86]:
+                - listitem [ref=e87]:
+                  - strong [ref=e88]: Правильно сравнивает дроби
+                  - group "Правильно сравнивает дроби" [ref=e90]:
+                    - button "Зачтён" [pressed] [ref=e91] [cursor=pointer]
+                    - button "Не зачтён" [ref=e92] [cursor=pointer]
+                - listitem [ref=e93]:
+                  - strong [ref=e94]: Объясняет ход решения
+                  - group "Объясняет ход решения" [ref=e96]:
+                    - button "Зачтён" [pressed] [ref=e97] [cursor=pointer]
+                    - button "Не зачтён" [ref=e98] [cursor=pointer]
+                - listitem [ref=e99]:
+                  - strong [ref=e100]: Записан ответ
+                  - group "Записан ответ" [ref=e102]:
+                    - button "Зачтён" [ref=e103] [cursor=pointer]
+                    - button "Не зачтён" [pressed] [ref=e104] [cursor=pointer]
+            - region "Решение учителя" [ref=e105]:
+              - generic [ref=e106]:
+                - heading "Решение учителя" [level=2] [ref=e107]
+                - paragraph [ref=e108]: Оценку выбирает учитель. Разбор ИИ попадает в комментарий и остаётся рекомендацией.
+              - generic [ref=e109]:
+                - paragraph [ref=e110]:
+                  - text: "Рекомендация:"
+                  - strong [ref=e111]: "4"
+                  - text: ". Домашняя работа: зачтено 2 из 3. Отдельной шкалы для домашней работы нет, взята шкала устного ответа: без пропусков — «5», 1–2 — «4», больше половины — «3», иначе «2». Оценка 4."
+                - generic [ref=e112]:
+                  - button "Согласиться" [ref=e113] [cursor=pointer]
+                  - button "Рекомендовать оценку" [ref=e114] [cursor=pointer]
+              - generic [ref=e115]:
+                - heading "Итоговая оценка" [level=3] [ref=e116]
+                - status [ref=e117]:
+                  - text: Рекомендация
+                  - strong [ref=e118]: "4"
+                  - text: . Выберите итоговую.
+                - group "Итоговая оценка" [ref=e119]:
+                  - button "1" [ref=e120] [cursor=pointer]
+                  - button "2" [ref=e121] [cursor=pointer]
+                  - button "3" [ref=e122] [cursor=pointer]
+                  - button "4" [ref=e123] [cursor=pointer]
+                  - button "5" [ref=e124] [cursor=pointer]
+              - generic [ref=e125]:
+                - generic [ref=e126]:
+                  - generic [ref=e127]: Комментарий ученику
+                  - textbox "Комментарий ученику" [ref=e128]:
+                    - /placeholder: Добавьте комментарий
+                    - text: "Ответ помощника — Задание не указано, невозможно проверить соответствие. — Отсутствует ученическая работа для анализа. — Нет решения, хода рассуждений или ответа. — Требуется предоставить текст работы или описание выполнения задания. — Оценка: 2 (работа не может быть проверена). Ответ помощника Верно: Ученик выполнил задание по теме \"Приведение дробей к общему знаменателю\". Показан ход решения, использованы правильные формулы. Итоговый ответ соответствует условию задачи. Нужно исправить: В одном из шагов ошибка в нахождении НОК (нужно пересчитать). Не указаны пояснения к действиям, что снижает понятность решения. Оценка: 4"
+                - group "Шаблоны комментария" [ref=e129]:
+                  - button "Уточни итоговый ответ" [ref=e130] [cursor=pointer]
+                  - button "Ход решения верный" [ref=e131] [cursor=pointer]
+                  - button "Обоснуй каждый шаг" [ref=e132] [cursor=pointer]
+              - generic [ref=e133]:
+                - button "Подтвердить оценку Enter" [ref=e134] [cursor=pointer]:
+                  - text: Подтвердить оценку
+                  - generic [ref=e135]: Enter
+                - generic [ref=e136]:
+                  - button "Отправить на перепроверку" [ref=e137] [cursor=pointer]
+                  - button "Проверить с ИИ" [ref=e138] [cursor=pointer]
+                  - button "Сохранить черновик" [ref=e139] [cursor=pointer]
+            - generic [ref=e140]:
+              - generic [ref=e141] [cursor=pointer]:
+                - switch "Автопереход к следующей" [checked] [ref=e142]
+                - generic [ref=e143]: Автопереход к следующей
+              - button "Как работает автопереход" [ref=e144] [cursor=pointer]:
+                - img [ref=e145]

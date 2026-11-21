@@ -63,3 +63,7 @@ out/
 *.log
 .run/
 backend/data/
+
+# Крупные учебные архивы
+backend/Образование/
+docs/data/Образование.zip

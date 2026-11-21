@@ -12,6 +12,7 @@ const subscribe = (listener: () => void) => {
 };
 
 export const useWorkspace = () => useSyncExternalStore(subscribe, getWorkspace);
+export const readWorkspace = () => workspace;
 
 export const saveWorkspace = (update: (current: Workspace) => Workspace) => {
   workspace = update(workspace);

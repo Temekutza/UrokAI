@@ -1,0 +1,148 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e10]:
+      - button "Главная" [ref=e11] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e14]: Главная
+      - button "Материалы" [ref=e15] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: Материалы
+      - button "Задания" [ref=e19] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e22]: Задания
+      - button "Проверка. Работ в очереди — 1" [ref=e52] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Проверка
+        - generic [ref=e27]: "1"
+      - button "Классы" [ref=e28] [cursor=pointer]:
+        - img [ref=e29]
+        - generic [ref=e31]: Классы
+    - navigation "Настройки" [ref=e32]:
+      - button "Настройки" [ref=e33] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - button "Поиск" [ref=e40] [cursor=pointer]:
+          - img [ref=e41]
+        - 'button "Уведомления: 1" [ref=e53] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e54]: "1"
+        - button "Профиль · Анна Соколова" [ref=e47] [cursor=pointer]: АС
+        - button "Выйти" [ref=e48] [cursor=pointer]:
+          - img [ref=e49]
+    - generic [ref=e56]:
+      - heading "Классы" [level=1] [ref=e57]
+      - paragraph [ref=e58]: Ученики, активность и задания — в одном месте
+    - region "Мой класс" [ref=e59]:
+      - generic [ref=e60]:
+        - heading "Мой класс" [level=2] [ref=e61]
+        - generic [ref=e62]:
+          - combobox "Выбрать класс" [ref=e63] [cursor=pointer]:
+            - option "1А"
+            - option "2Е"
+            - option "3Д"
+            - option "4Г"
+            - option "5В" [selected]
+            - option "6Б"
+            - option "7А"
+            - option "8Е"
+            - option "9Д"
+            - option "10Г"
+            - option "11В"
+            - option "Добавить класс…"
+          - img
+        - paragraph [ref=e64]: 1 ученик
+      - generic [ref=e65]:
+        - generic [ref=e66]:
+          - img [ref=e67]
+          - generic [ref=e69]:
+            - strong [ref=e70]: "1"
+            - text: ученик
+        - button "0 работ на проверке" [ref=e71] [cursor=pointer]:
+          - img [ref=e72]
+          - generic [ref=e74]:
+            - strong [ref=e75]: "0"
+            - text: работ
+            - text: на проверке
+        - button "0 запланированных заданий" [ref=e76] [cursor=pointer]:
+          - img [ref=e77]
+          - generic [ref=e79]:
+            - text: Запланировано
+            - strong [ref=e80]: "0"
+            - text: заданий
+        - generic [ref=e81]:
+          - img [ref=e82]
+          - generic [ref=e84]:
+            - text: Посещаемость
+            - strong [ref=e85]: —
+      - button "Добавить ученика" [ref=e86] [cursor=pointer]
+    - generic [ref=e87]:
+      - button "Добавить список учеников" [ref=e89] [cursor=pointer]
+      - region "Дидактика для уроков класса" [ref=e90]:
+        - heading "Дидактика для уроков класса" [level=2] [ref=e91]
+        - generic [ref=e92]:
+          - button "Рабочие листы 0" [ref=e93] [cursor=pointer]
+          - button "Тесты 0" [ref=e94] [cursor=pointer]
+          - button "Карточки 0" [ref=e95] [cursor=pointer]
+      - region "Список учеников" [ref=e96]:
+        - generic [ref=e97]:
+          - heading "Список учеников" [level=2] [ref=e98]
+          - generic [ref=e99]:
+            - generic [ref=e100]:
+              - img [ref=e101]
+              - searchbox "Поиск по ученикам" [ref=e103]
+            - generic [ref=e104]:
+              - combobox "Фильтр учеников" [ref=e105] [cursor=pointer]:
+                - option "Все ученики" [selected]
+                - option "Есть на проверке"
+                - option "Без активности"
+                - option "В архиве"
+              - img
+            - generic [ref=e106]:
+              - combobox "Сортировка учеников" [ref=e107] [cursor=pointer]:
+                - option "По активности" [selected]
+                - option "По прогрессу"
+                - option "По фамилии"
+                - option "Сначала новые"
+              - img
+        - table "Список учеников" [ref=e108]:
+          - rowgroup [ref=e117]:
+            - row "# Ученик Прогресс Как считается прогресс На проверке Выполнено Последняя активность Действия" [ref=e118]:
+              - columnheader "#" [ref=e119]
+              - columnheader "Ученик" [ref=e120]
+              - columnheader "Прогресс Как считается прогресс" [ref=e121]:
+                - generic [ref=e122]:
+                  - text: Прогресс
+                  - button "Как считается прогресс" [ref=e123] [cursor=pointer]:
+                    - img [ref=e124]
+              - columnheader "На проверке" [ref=e126]
+              - columnheader "Выполнено" [ref=e127]
+              - columnheader "Последняя активность" [ref=e128]
+              - columnheader "Действия" [ref=e129]
+          - rowgroup [ref=e130]:
+            - row "1 Илья Соколов 0% 0 0 Пока нет Действия для Илья Соколов" [ref=e131]:
+              - cell "1" [ref=e132]
+              - rowheader "Илья Соколов" [ref=e133]:
+                - button "Илья Соколов" [ref=e134] [cursor=pointer]:
+                  - generic [ref=e135]: ИС
+                  - generic [ref=e136]: Илья Соколов
+              - cell "0%" [ref=e137]:
+                - generic [ref=e138]:
+                  - progressbar [ref=e139]
+                  - generic [ref=e140]: 0%
+              - cell "0" [ref=e141]:
+                - generic [ref=e142]:
+                  - img [ref=e143]
+                  - text: "0"
+              - cell "0" [ref=e145]:
+                - generic [ref=e146]:
+                  - img [ref=e147]
+                  - text: "0"
+              - cell "Пока нет" [ref=e149]
+              - cell "Действия для Илья Соколов" [ref=e150]:
+                - button "Действия для Илья Соколов" [ref=e151] [cursor=pointer]

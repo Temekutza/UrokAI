@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { createId } from '../../shared/createId';
 import { OutlineIcon, type OutlineName } from '../../shared/OutlineIcon';
-import { ClassOptions } from '../sections/SchoolFields';
+import { VoiceField } from '../../shared/VoiceButton';
+import { SelectField } from '../../shared/SelectField';
+import { classSelectOptions } from '../sections/SchoolFields';
 import { subjectsFor } from '../sections/school';
 import { useWorkspace } from '../sections/workspaceStore';
-import { withMaterialContent } from './catalog';
+import { librarySourceText, withMaterialContent } from './catalog';
 import { commitMaterialCatalog } from './catalogStorage';
 import { cleanMaterialContent, MaterialContentEditor } from './MaterialContentEditor';
 import {
@@ -63,7 +65,6 @@ export function AdaptDialog({ materialId, onClose }: { materialId: string | unde
   const browse = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const sourceText = useRef<HTMLTextAreaElement>(null);
-  const librarySelect = useRef<HTMLSelectElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const request = useRef<AbortController | null>(null);
   const savingRef = useRef(false);
@@ -122,11 +123,11 @@ export function AdaptDialog({ materialId, onClose }: { materialId: string | unde
     const content = text.trim();
     const source: AdaptationInput['source'] | undefined = mode === 'file' ? file && { kind: 'file', file }
       : mode === 'text' ? content ? { kind: 'text', text: content } : undefined
-      : material && { kind: 'library', materialId: material.id, title: material.title, description: material.description,
+      : material && { kind: 'library', materialId: material.id, title: material.title, description: librarySourceText(material),
         ...(material.file ? { file: material.file } : {}) };
     if (!source) {
       setSourceError(mode === 'file' ? 'Загрузите файл с материалом.' : mode === 'text' ? 'Вставьте текст материала.' : 'Выберите материал из библиотеки.');
-      (mode === 'file' ? browse.current : mode === 'text' ? sourceText.current : librarySelect.current)?.focus();
+      (mode === 'file' ? browse.current : mode === 'text' ? sourceText.current : document.getElementById(id + '-library'))?.focus();
       return;
     }
     const controller = new AbortController();
@@ -227,21 +228,23 @@ export function AdaptDialog({ materialId, onClose }: { materialId: string | unde
                   </div>}
                 </>}
                 {mode === 'text' && <label className={styles.adapt__label}>Текст материала
-                  <textarea ref={sourceText} className={styles.adapt__text} name="text" maxLength={adaptationTextLimit} rows={5}
-                    aria-describedby={errorId} value={text} placeholder="Вставьте текст, который нужно преобразовать" onChange={(event) => { setText(event.target.value); setSourceError(''); }} />
+                  <VoiceField>
+                    <textarea ref={sourceText} className={styles.adapt__text} name="text" maxLength={adaptationTextLimit} rows={5}
+                      aria-describedby={errorId} value={text} placeholder="Вставьте текст, который нужно преобразовать" onChange={(event) => { setText(event.target.value); setSourceError(''); }} />
+                  </VoiceField>
                 </label>}
-                {mode === 'library' && <label className={styles.adapt__label}>Материал из библиотеки
-                  <select ref={librarySelect} className={styles.adapt__select} name="materialId" aria-describedby={errorId} value={libraryId} onChange={(event) => chooseMaterial(event.target.value)}>
-                    <option value="">{materialCatalog.items.length ? 'Выберите материал' : 'В библиотеке пока нет материалов'}</option>
-                    {materialCatalog.items.map(({ id, title, className }) => <option key={id} value={id}>{title}{className && ` · ${className}`}</option>)}
-                  </select>
-                </label>}
+                {mode === 'library' && <SelectField id={id + '-library'} name="materialId" label="Материал из библиотеки"
+                  {...(sourceError ? { describedBy: errorId } : {})} value={libraryId} onChange={chooseMaterial}
+                  placeholder={materialCatalog.items.length ? 'Выберите материал' : 'В библиотеке пока нет материалов'}
+                  options={materialCatalog.items.map(({ id: itemId, title, className }) => ({ value: itemId, label: title + (className ? ` · ${className}` : '') }))} />}
                 {sourceError && <p className={styles.adapt__error} role="alert" id={errorId}>{sourceError}</p>}
                 <div className={styles.adapt__instruction}>
                   <label htmlFor={`${id}-instruction`}>Опишите задачу простыми словами</label>
                   <div>
-                    <textarea id={`${id}-instruction`} value={instruction} maxLength={adaptationInstructionLimit} rows={2}
-                      placeholder="Например: сделать тест на 10 вопросов по этому материалу" onChange={(event) => setInstruction(event.target.value)} />
+                    <VoiceField>
+                      <textarea id={`${id}-instruction`} value={instruction} maxLength={adaptationInstructionLimit} rows={2}
+                        placeholder="Например: сделать тест на 10 вопросов по этому материалу" onChange={(event) => setInstruction(event.target.value)} />
+                    </VoiceField>
                     <button type="submit" aria-label="Сформировать по описанию"><OutlineIcon name="send" size={17} /></button>
                   </div>
                 </div>
@@ -252,22 +255,13 @@ export function AdaptDialog({ materialId, onClose }: { materialId: string | unde
                 </div>
               </div>
               <div className={styles.adapt__settings}>
-                <label className={styles.adapt__label}>Класс
-                  <select className={styles.adapt__select} name="classId" value={classId} onChange={(event) => changeClass(event.target.value)} required>
-                    <option value="" disabled>Выберите класс</option><ClassOptions classes={classes} byId />
-                  </select>
-                </label>
-                <label className={styles.adapt__label}>Предмет
-                  <select className={styles.adapt__select} name="subject" value={subject} onChange={(event) => setSubject(event.target.value)} required>
-                    <option value="" disabled>{subjects.length ? 'Выберите предмет' : 'Нет предметов для класса'}</option>
-                    {subjects.map(({ name }) => <option key={name}>{name}</option>)}
-                  </select>
-                </label>
-                <label className={styles.adapt__label}>Тип материала
-                  <select className={styles.adapt__select} name="type" value={type} onChange={(event) => setType(event.target.value as AdaptationType)}>
-                    {Object.entries(adaptationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
+                <SelectField name="classId" label="Класс" value={classId} onChange={changeClass} required placeholder="Выберите класс"
+                  options={classSelectOptions(classes, true)} />
+                <SelectField name="subject" label="Предмет" value={subject} onChange={setSubject} required
+                  placeholder={subjects.length ? 'Выберите предмет' : 'Нет предметов для класса'}
+                  options={subjects.map(({ name }) => ({ value: name, label: name }))} />
+                <SelectField name="type" label="Тип материала" value={type} onChange={(value) => setType(value as AdaptationType)}
+                  options={Object.entries(adaptationTypes).map(([value, label]) => ({ value, label }))} />
                 <fieldset className={styles.adapt__length}>
                   <legend>Длина</legend>
                   <div>{(Object.keys(adaptationLengths) as AdaptationLength[]).map((value) => <label key={value}>

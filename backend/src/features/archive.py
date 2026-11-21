@@ -5,7 +5,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -94,8 +94,26 @@ def engine() -> Engine:
     else:
         _engine = _postgres() or _sqlite(f"sqlite:///{cabinet_dir().parent / 'cabinet.sqlite'}")
     Base.metadata.create_all(_engine)
+    _ensure_owner_columns(_engine)
     _factory = sessionmaker(_engine)
     return _engine
+
+
+def _ensure_owner_columns(target: Engine) -> None:
+    inspector = inspect(target)
+    with target.begin() as connection:
+        for table in ("cabinet_files", "library_materials"):
+            columns = {column["name"] for column in inspector.get_columns(table)}
+            if "owner_id" not in columns:
+                connection.execute(
+                    text(
+                        f"ALTER TABLE {table} "
+                        "ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'teacher-demo'"
+                    )
+                )
+            connection.execute(
+                text(f"CREATE INDEX IF NOT EXISTS ix_{table}_owner_id ON {table} (owner_id)")
+            )
 
 
 def _session() -> Session:
@@ -104,7 +122,15 @@ def _session() -> Session:
     return _factory()
 
 
-def archive_files(uploads: list[tuple[str, bytes, str | None]], kind: str) -> list[int]:
+def open_session() -> Session:
+    return _session()
+
+
+def archive_files(
+    uploads: list[tuple[str, bytes, str | None]],
+    kind: str,
+    owner_id: str = "teacher-demo",
+) -> list[int]:
     saved: list[int] = []
     session = _session()
     try:
@@ -113,6 +139,7 @@ def archive_files(uploads: list[tuple[str, bytes, str | None]], kind: str) -> li
             stored = f"{uuid.uuid4().hex}{suffix}"
             (cabinet_dir() / stored).write_bytes(content)
             row = CabinetFile(
+                owner_id=owner_id,
                 original_name=name,
                 stored_name=stored,
                 media_type=media_type or "application/octet-stream",
@@ -143,10 +170,21 @@ def archive_note(kind: str, prompt: str, answer: str | None, provider: str | Non
         session.close()
 
 
+def connect() -> Session:
+    engine()
+    assert _factory is not None
+    return _factory()
+
+
 def list_files() -> list[dict[str, object]]:
     session = _session()
     try:
-        rows = session.scalars(select(CabinetFile).order_by(CabinetFile.file_id.desc()).limit(40)).all()
+        rows = session.scalars(
+            select(CabinetFile)
+            .where(CabinetFile.kind != "library")
+            .order_by(CabinetFile.file_id.desc())
+            .limit(40)
+        ).all()
         return [
             {
                 "id": int(row.file_id),
@@ -171,6 +209,15 @@ def open_file(file_id: int) -> tuple[Path, str, str]:
         if not path.is_relative_to(cabinet_dir().resolve()) or not path.is_file():
             raise FileNotFoundError(file_id)
         return path, row.original_name, row.media_type
+    finally:
+        session.close()
+
+
+def file_owner(file_id: int) -> str | None:
+    session = _session()
+    try:
+        row = session.get(CabinetFile, file_id)
+        return row.owner_id if row is not None else None
     finally:
         session.close()
 

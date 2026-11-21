@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from typing import Literal
 
@@ -11,11 +12,16 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
-from documents import read_document
+import base64
+
+from documents import photo_text, read_document
+from fallback import attempt
 from nodes import embed, grade, node_status, recognize, recommend
 from ollama import ollama_assist
 from reply import local_assist
-from slides import build_presentation
+from review import MAX_PAGES, render_pdf_pages, review_submission
+from slides import build_presentation, render_deck, slides_from_payload
+from tools import run_tool
 from yandex import yandex_assist
 
 load_dotenv()
@@ -32,6 +38,7 @@ class AssistRequest(BaseModel):
     criterion: str | None = Field(default=None, max_length=8000)
     examples: list[str] | None = Field(default=None, max_length=20)
     exercises: list[str] | None = Field(default=None, max_length=20)
+    tool: Literal["lesson", "test", "worksheet", "presentation"] | None = None
 
     @field_validator("prompt")
     @classmethod
@@ -81,6 +88,40 @@ class RecommendRequest(BaseModel):
     context: str | None = Field(default=None, max_length=8000)
 
 
+@app.post("/v1/review")
+async def review_work(
+    submission_id: str = Form(..., min_length=1, max_length=120),
+    assignment: str = Form("", max_length=8000),
+    criteria: str = Form("[]", max_length=32_000),
+    file: list[UploadFile] = File(...),
+) -> dict[str, object]:
+    if not file or len(file) > 8:
+        raise HTTPException(status_code=415, detail="Нужно от 1 до 8 изображений")
+    try:
+        parsed = json.loads(criteria)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail="Критерии должны быть JSON-массивом") from error
+    if not isinstance(parsed, list) or any(not isinstance(item, dict) for item in parsed):
+        raise HTTPException(status_code=422, detail="Критерии должны быть JSON-массивом объектов")
+    uploads: list[tuple[str, bytes]] = []
+    for upload in file:
+        data = await upload.read()
+        if not data or len(data) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Изображение пустое или больше 20 МБ")
+        if upload.content_type == "application/pdf":
+            try:
+                uploads.extend(render_pdf_pages(data, upload.filename or "document.pdf"))
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+        elif upload.content_type in {"image/jpeg", "image/png", "image/webp"}:
+            uploads.append((upload.filename or "page", data))
+        else:
+            raise HTTPException(status_code=415, detail="Review принимает JPG, PNG, WebP или PDF")
+        if len(uploads) > MAX_PAGES:
+            raise HTTPException(status_code=413, detail=f"В работе больше {MAX_PAGES} страниц")
+    return review_submission(submission_id, uploads, parsed[:24], assignment).model_dump(mode="json")
+
+
 def _node_call(action):
     try:
         return action()
@@ -110,25 +151,42 @@ def recommend_materials(body: RecommendRequest) -> dict[str, object]:
     return _node_call(lambda: recommend(body.prompt, body.context))
 
 
+def _with_photo(context: str | None, image_base64: str, mime: str | None, prefer: str) -> str:
+    prefix = context.strip() if context else ""
+    try:
+        seen = photo_text(base64.b64decode(image_base64), mime or "jpeg", prefer)
+        found = f"Текст с фото:\n{seen}"
+    except Exception:
+        found = "Фото приложено, но текст с него не прочитался. Всё равно сделай то, что просит учитель."
+    return f"{prefix}\n\n{found}".strip()
+
+
 @app.post("/v1/assist")
 def assist(body: AssistRequest) -> dict[str, object]:
     mode = chosen(body)
-    if mode == "yandex":
-        try:
+    context = _with_photo(body.context, body.image_base64, body.image_mime, mode) if body.image_base64 else body.context
+
+    def run(candidate: str) -> dict[str, object]:
+        if body.tool:
+            return run_tool(candidate, body.tool, body.prompt, context)
+        if candidate == "yandex":
             return yandex_assist(
                 body.prompt,
-                body.context,
-                image_base64=body.image_base64,
-                image_mime=body.image_mime,
+                context,
                 criterion=body.criterion,
                 examples=body.examples,
                 exercises=body.exercises,
             )
-        except RuntimeError as error:
-            raise HTTPException(status_code=503, detail=str(error)) from error
-    if mode == "ollama":
-        return ollama_assist(body.prompt, body.context)
-    return local_assist(body.prompt, body.context)
+        if candidate == "ollama":
+            return ollama_assist(body.prompt, context)
+        return local_assist(body.prompt, context)
+
+    try:
+        return attempt(mode, run)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
 
 def _answer(mode: str, prompt: str, context: str, criterion: str | None) -> dict[str, object]:
@@ -136,10 +194,10 @@ def _answer(mode: str, prompt: str, context: str, criterion: str | None) -> dict
         return yandex_assist(prompt, context, criterion=criterion or None)
     if mode == "ollama":
         return ollama_assist(prompt, context)
-    return local_assist(f"{prompt}\n\n{context}")
+    return local_assist(prompt, context)
 
 
-async def _read_uploads(files: list[UploadFile]) -> tuple[str, list[str], list[tuple[str, str]]]:
+async def _read_uploads(files: list[UploadFile], prefer: str) -> tuple[str, list[str], list[tuple[str, str]]]:
     if not files:
         raise HTTPException(status_code=415, detail="Прикрепите файл")
     if len(files) > 8:
@@ -151,7 +209,7 @@ async def _read_uploads(files: list[UploadFile]) -> tuple[str, list[str], list[t
         data = await upload.read()
         name = upload.filename or "файл"
         try:
-            extracted = read_document(name, data)
+            extracted = read_document(name, data, prefer)
         except ValueError as error:
             raise HTTPException(status_code=415, detail=f"{name}: {error}") from error
         text = str(extracted["text"])
@@ -169,7 +227,8 @@ async def documents(
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
     criterion: str = Form(""),
 ) -> dict[str, object]:
-    text, steps, _sources = await _read_uploads(file)
+    mode = provider or default_provider()
+    text, steps, _sources = await _read_uploads(file, mode)
     result: dict[str, object] = {
         "filename": file[0].filename or "",
         "kind": "documents" if len(file) > 1 else "document",
@@ -179,9 +238,14 @@ async def documents(
     question = prompt.strip()
     if not question:
         return result
-    mode = provider or default_provider()
+    if not text.strip() and any(word in question.lower() for word in ("проверь", "проверка", "оцени")):
+        raise HTTPException(
+            status_code=422,
+            detail="NEEDS_HUMAN_REVIEW: текст работы не распознан, оценивание не запускалось",
+        )
+    source = text.strip() or "Файл приложен, но текст из него не прочитался."
     try:
-        answer = _answer(mode, question, text, criterion.strip())
+        answer = attempt(mode, lambda candidate: _answer(candidate, question, source, criterion.strip() or None))
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     result.update(answer)
@@ -191,20 +255,25 @@ async def documents(
 
 @app.post("/v1/compose")
 async def compose(
-    file: list[UploadFile] = File(...),
     prompt: str = Form(...),
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
+    slides: str = Form(""),
+    file: list[UploadFile] = File(default=[]),
 ) -> Response:
     if len(file) > 8:
         raise HTTPException(status_code=415, detail="Можно прикрепить не больше 8 файлов")
     uploads: list[tuple[str, bytes]] = []
     for upload in file:
         uploads.append((upload.filename or "файл", await upload.read()))
-    if not uploads:
-        raise HTTPException(status_code=415, detail="Прикрепите файл")
     mode = provider or default_provider()
     try:
-        payload, title = build_presentation(mode, prompt.strip(), uploads)
+        if slides.strip() and not uploads:
+            title, deck = slides_from_payload(slides)
+            payload = render_deck(title, deck)
+        elif not uploads:
+            raise HTTPException(status_code=415, detail="Прикрепите файл")
+        else:
+            payload, title = build_presentation(mode, prompt.strip(), uploads)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except RuntimeError as error:

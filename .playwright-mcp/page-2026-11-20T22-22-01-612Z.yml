@@ -1,0 +1,80 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e178]:
+    - button "UrokAI" [ref=e179] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e183]:
+      - button "Главная" [ref=e184] [cursor=pointer]:
+        - img [ref=e185]
+        - generic [ref=e187]: Главная
+      - button "Посещаемость" [ref=e188] [cursor=pointer]:
+        - img [ref=e189]
+        - generic [ref=e191]: Посещаемость
+      - button "Оценки" [ref=e192] [cursor=pointer]:
+        - img [ref=e193]
+        - generic [ref=e195]: Оценки
+      - button "Задания" [ref=e196] [cursor=pointer]:
+        - img [ref=e197]
+        - generic [ref=e199]: Задания
+    - navigation "Настройки" [ref=e200]:
+      - button "Настройки" [ref=e201] [cursor=pointer]:
+        - img [ref=e202]
+        - generic [ref=e204]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e130]:
+          - generic [ref=e131]: "Роль:"
+          - button "Роль" [ref=e132] [cursor=pointer]: Ученик
+          - img
+        - 'button "Уведомления: 2" [ref=e133] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e57]: "2"
+        - button "Профиль · Соколов Илья" [ref=e205] [cursor=pointer]: СИ
+    - generic [ref=e206]:
+      - generic [ref=e207]:
+        - paragraph [ref=e208]: Пт, 20 ноября
+        - heading "Личный кабинет ученика" [level=1] [ref=e209]
+        - paragraph [ref=e210]: Ваши оценки, посещаемость и задания
+      - generic [ref=e211]:
+        - generic [ref=e212]:
+          - img [ref=e213]
+          - text: Ученик
+        - strong [ref=e215]: Соколов Илья, 5В
+      - generic [ref=e216]:
+        - region "Успеваемость" [ref=e217]:
+          - generic [ref=e218]:
+            - heading "Успеваемость" [level=2] [ref=e219]:
+              - img [ref=e220]
+              - text: Успеваемость
+            - generic [ref=e222]:
+              - button "Сдать работу" [ref=e223] [cursor=pointer]:
+                - img [ref=e224]
+                - text: Сдать работу
+              - generic [ref=e227]:
+                - combobox "Учебный период" [ref=e228] [cursor=pointer]:
+                  - option "Текущая четверть" [selected]
+                  - option "1-я четверть"
+                - img
+          - status [ref=e229]: За выбранную четверть оценок пока нет.
+        - region "Посещаемость" [ref=e230]:
+          - generic [ref=e231]:
+            - heading "Посещаемость" [level=2] [ref=e232]:
+              - img [ref=e233]
+              - text: Посещаемость
+            - generic [ref=e236]:
+              - combobox "Месяц посещаемости" [ref=e237] [cursor=pointer]:
+                - option "Текущий месяц" [selected]
+                - option "Октябрь"
+              - img
+          - generic [ref=e238]:
+            - generic [ref=e239]:
+              - term [ref=e240]: Присутствовал
+              - definition [ref=e241]: "0"
+            - generic [ref=e242]:
+              - term [ref=e243]: Был на больничном
+              - definition [ref=e244]: "0"
+            - generic [ref=e245]:
+              - term [ref=e246]: Пропусков
+              - definition [ref=e247]: "0"
+          - status [ref=e248]: За выбранный месяц записей пока нет.

@@ -1,0 +1,39 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - combobox "Роль" [ref=e17] [cursor=pointer]:
+          - generic [ref=e18]: "Роль:"
+          - generic [ref=e19]: Учитель
+          - img [ref=e21]
+        - button "Уведомления" [ref=e24] [cursor=pointer]:
+          - img [ref=e25]
+        - button "Профиль · Анна Соколова" [ref=e27] [cursor=pointer]: АС
+        - button "Выйти" [ref=e28] [cursor=pointer]:
+          - img [ref=e29]
+    - region "UrokAI" [ref=e70]:
+      - paragraph [ref=e32]: Пт, 20 ноября
+      - generic [ref=e33]:
+        - heading "UrokAI" [level=1] [ref=e71]
+        - generic [ref=e72]:
+          - paragraph [ref=e73]: Подготовь урок
+          - status [ref=e74]: Думаю
+        - generic [ref=e40]:
+          - generic [ref=e41]: Запрос
+          - textbox "Запрос" [ref=e42]:
+            - /placeholder: Напишите, что нужно сделать...
+          - generic [ref=e43]:
+            - button "Загрузить материалы" [ref=e44] [cursor=pointer]:
+              - img [ref=e45]
+            - generic [ref=e47]:
+              - button "Голосовой ввод" [ref=e48] [cursor=pointer]:
+                - img [ref=e49]
+              - button "Отправить" [disabled] [ref=e51]:
+                - img [ref=e52]

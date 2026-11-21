@@ -1,0 +1,19 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - button "Поиск" [ref=e16] [cursor=pointer]:
+          - img [ref=e17]
+        - button "Уведомления" [ref=e20] [cursor=pointer]:
+          - img [ref=e21]
+        - button "Профиль · Анна Соколова" [ref=e23] [cursor=pointer]: АС
+        - button "Выйти" [ref=e24] [cursor=pointer]:
+          - img [ref=e25]
+    - status [ref=e27]: Загрузка…

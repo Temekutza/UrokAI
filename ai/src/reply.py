@@ -57,18 +57,47 @@ def _subject(prompt: str) -> str:
     return text.rstrip(".!?…")
 
 
+def _requested_tool(lowered: str) -> str | None:
+    if "рабоч" in lowered and "лист" in lowered:
+        return "worksheet"
+    if "презентац" in lowered:
+        return "presentation"
+    if "урок" in lowered and "вопрос" not in lowered:
+        return "lesson"
+    if "тест" in lowered and "вопрос" not in lowered:
+        return "test"
+    return None
+
+
 def local_assist(prompt: str, context: str | None = None) -> dict[str, object]:
     text = " ".join(prompt.split())
     subject = _subject(text)
     if context:
         subject = f"{subject}. Контекст: {context}".strip()
     lowered = text.lower()
+    making = any(word in lowered for word in ("подготов", "создай", "составь", "сделай"))
+    if not any(word in lowered for word in ("оцен", "провер")) or making:
+        tool = _requested_tool(lowered)
+        if tool:
+            from tools import local_card, note_missing_pictures, topic_of
+
+            card = note_missing_pictures(local_card(tool, topic_of(text)), text)
+            card["provider"] = "local"
+            if context and context.strip():
+                items = list(card["items"])
+                items.append(f"Учтён приложенный текст: {context.strip()[:180]}")
+                card["items"] = items
+            return card
     if "упрощённое объяснение" in lowered or "упрощенное объяснение" in lowered:
         title = "Простое объяснение"
         items = _explanation(subject)
     else:
-        items = _questions(subject)
-        if "подготовь тест" in lowered or lowered.startswith("тест"):
+        asked = "?" in text or lowered.startswith(("почему", "как ", "что ", "зачем", "когда", "где ", "сколько"))
+        items = _explanation(subject) if asked else _questions(subject)
+        if asked:
+            title = "Ответ"
+            items = [*items, "Если нужно, сразу соберу по этому урок, тест или рабочий лист."]
+        elif "подготовь тест" in lowered or lowered.startswith("тест"):
             title = "Тест с открытыми вопросами"
             items = [*items, "Проверьте каждый ответ и кратко обоснуйте его."]
         elif "рабочий лист" in lowered:

@@ -1,4 +1,5 @@
-import { useEffect, useRef, type MouseEvent, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
+import { OutlineIcon } from '../../shared/OutlineIcon';
 import { taskTemplates } from './mockTasks';
 import { TaskEditor } from './TaskEditor';
 import type { TaskAssignment, TaskDraft, TaskStatus, TaskTemplate, TaskRequest } from './types';
@@ -28,10 +29,15 @@ export function TaskDialog({
   state, assignments, onClose, onSave, onEdit, onReceive, onTemplate, onDuplicate, onStatus, onConfirmDelete, onDelete,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeControl = useRef<HTMLButtonElement>(null);
+  const stayControl = useRef<HTMLButtonElement>(null);
+  const [dirty, setDirty] = useState(false);
+  const [pendingExit, setPendingExit] = useState<{ receive?: string }>();
+  const editing = state.type === 'edit';
   const row = state.type === 'menu' ? assignments.find(({ id }) => id === state.id) : undefined;
   const toDelete = state.type === 'delete' ? assignments.filter(({ id }) => state.ids.includes(id)) : [];
   const title = state.type === 'edit'
-    ? state.id ? 'Редактировать задание' : state.generated ? 'Задание с помощью ИИ' : 'Новое задание'
+    ? state.id ? 'Редактирование задания' : 'Создание задания'
     : state.type === 'menu' ? 'Действия с заданием' : state.type === 'delete' ? 'Удалить задания' : 'Шаблоны заданий';
 
   useEffect(() => {
@@ -41,13 +47,27 @@ export function TaskDialog({
   }, []);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog) (dialog.querySelector<HTMLElement>('[data-start]') ?? dialog.querySelector('button'))?.focus();
+    if (dialog) (dialog.querySelector<HTMLElement>('[data-start]') ?? closeControl.current)?.focus();
   }, [state.type]);
+  useEffect(() => { if (pendingExit) stayControl.current?.focus(); }, [pendingExit]);
 
   const close = () => { ref.current?.close(); onClose(); };
   const receive = (id: string) => { close(); onReceive(id); };
-  const cancel = (event: SyntheticEvent<HTMLDialogElement>) => { event.preventDefault(); close(); };
-  const backdrop = (event: MouseEvent<HTMLDialogElement>) => { if (event.target === event.currentTarget) close(); };
+  const exit = (id?: string) => {
+    if (dirty) setPendingExit(id ? { receive: id } : {});
+    else if (id) receive(id);
+    else close();
+  };
+  const stay = () => {
+    setPendingExit(undefined);
+    requestAnimationFrame(() => closeControl.current?.focus());
+  };
+  const cancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    if (pendingExit) stay();
+    else exit();
+  };
+  const backdrop = (event: MouseEvent<HTMLDialogElement>) => { if (!editing && event.target === event.currentTarget) close(); };
   const save = (draft: TaskDraft) => {
     if (state.type !== 'edit') return;
     close();
@@ -55,20 +75,24 @@ export function TaskDialog({
   };
 
   return (
-    <dialog ref={ref} className={styles.dialog} aria-labelledby="task-dialog-title" onCancel={cancel} onClick={backdrop}>
-      <div className={styles.dialog__body}>
-        <header className={styles.dialog__header}><h2 id="task-dialog-title">{title}</h2>
-          <button type="button" onClick={close}>Закрыть</button>
+    <dialog ref={ref} className={styles.dialog} data-editor={editing || undefined} aria-labelledby="task-dialog-title"
+      onCancel={cancel} onClick={backdrop}>
+      <div className={styles.dialog__body} inert={!!pendingExit}>
+        <header className={styles.dialog__header}><h2 id="task-dialog-title" tabIndex={-1} data-start={editing || undefined}>{title}</h2>
+          <button ref={closeControl} type="button" className={styles.dialog__close} aria-label="Закрыть" onClick={() => exit()}>
+            <OutlineIcon name="close" size={24} />
+          </button>
         </header>
-        {state.type === 'edit' && <TaskEditor key={state.id ?? state.draft.title} draft={state.draft} generated={!!state.generated} onSave={save}
-          onReceive={state.id && (state.draft.status === 'published' || state.draft.status === 'inProgress') ? () => { if (state.id) receive(state.id); } : undefined} />}
+        {state.type === 'edit' && <TaskEditor key={state.id ?? state.draft.title} draft={state.draft} onSave={save}
+          onDirty={() => setDirty(true)}
+          onReceive={state.id && (state.draft.status === 'published' || state.draft.status === 'inProgress') ? () => exit(state.id) : undefined} />}
         {state.type === 'templates' && <div className={styles.dialog__menu}>
           {taskTemplates.map((template) => <button key={template.id} type="button" onClick={() => onTemplate(template, state.request)}>{template.title}</button>)}
         </div>}
         {row && <div className={styles.dialog__menu}>
           <p>{row.title}</p>
           <button type="button" onClick={() => onEdit(row.id)}>Редактировать</button>
-          {(row.status === 'published' || row.status === 'inProgress') && <button type="button" onClick={() => receive(row.id)}>Сдать работу (демо)</button>}
+          {(row.status === 'published' || row.status === 'inProgress') && <button type="button" onClick={() => receive(row.id)}>Принять работу</button>}
           <button type="button" onClick={() => { close(); onDuplicate(row); }}>Дублировать</button>
           {row.status !== 'draft' && <button type="button" onClick={() => {
             close();
@@ -85,6 +109,17 @@ export function TaskDialog({
           </div>
         </div>}
       </div>
+      {pendingExit && <div className={styles.dialog__overlay}>
+        <section role="alertdialog" aria-modal="true" aria-labelledby="discard-task-title" aria-describedby="discard-task-description"
+          className={styles.dialog__confirmation}>
+          <h3 id="discard-task-title">Выйти из редактора?</h3>
+          <p id="discard-task-description">Изменения в задании не сохранены.</p>
+          <div className={styles.dialog__buttons}>
+            <button ref={stayControl} type="button" onClick={stay}>Продолжить редактирование</button>
+            <button type="button" data-danger onClick={() => pendingExit.receive ? receive(pendingExit.receive) : close()}>Выйти без сохранения</button>
+          </div>
+        </section>
+      </div>}
     </dialog>
   );
 }

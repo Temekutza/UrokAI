@@ -1,0 +1,284 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e10]:
+      - button "Главная" [ref=e11] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e14]: Главная
+      - button "Материалы" [ref=e15] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: Материалы
+      - button "Задания" [ref=e19] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e22]: Задания
+      - button "Проверка. Работ в очереди — 1" [ref=e23] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Проверка
+        - generic [ref=e27]: "1"
+      - button "Классы" [ref=e28] [cursor=pointer]:
+        - img [ref=e29]
+        - generic [ref=e31]: Классы
+    - navigation "Настройки" [ref=e32]:
+      - button "Настройки" [ref=e33] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - button "Поиск" [ref=e40] [cursor=pointer]:
+          - img [ref=e41]
+        - 'button "Уведомления: 1" [ref=e44] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e47]: "1"
+        - button "Профиль · Марина Титова" [ref=e48] [cursor=pointer]: МТ
+        - button "Выйти" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+    - generic [ref=e53]:
+      - heading "Классы" [level=1] [ref=e54]
+      - paragraph [ref=e55]: Ученики, активность и задания — в одном месте
+    - region "Мой класс" [ref=e56]:
+      - generic [ref=e57]:
+        - heading "Мой класс" [level=2] [ref=e58]
+        - generic [ref=e59]:
+          - combobox "Выбрать класс" [ref=e60] [cursor=pointer]:
+            - option "1А"
+            - option "2Е"
+            - option "3Д" [selected]
+            - option "4Г"
+            - option "5В"
+            - option "6Б"
+            - option "7А"
+            - option "8Е"
+            - option "9Д"
+            - option "10Г"
+            - option "11В"
+            - option "Добавить класс…"
+          - img
+        - paragraph [ref=e61]: 24 ученика
+      - generic [ref=e62]:
+        - generic [ref=e63]:
+          - img [ref=e64]
+          - generic [ref=e66]:
+            - strong [ref=e67]: "24"
+            - text: ученика
+        - button "1 работа на проверке" [ref=e68] [cursor=pointer]:
+          - img [ref=e69]
+          - generic [ref=e71]:
+            - strong [ref=e72]: "1"
+            - text: работа
+            - text: на проверке
+        - button "3 запланированных задания" [ref=e73] [cursor=pointer]:
+          - img [ref=e74]
+          - generic [ref=e76]:
+            - text: Запланировано
+            - strong [ref=e77]: "3"
+            - text: задания
+        - generic [ref=e78]:
+          - img [ref=e79]
+          - generic [ref=e81]:
+            - text: Посещаемость
+            - strong [ref=e82]: 96%
+      - button "Добавить ученика" [ref=e83] [cursor=pointer]
+    - generic [ref=e84]:
+      - button "Добавить список учеников" [ref=e86] [cursor=pointer]
+      - region "Дидактика для уроков класса" [ref=e87]:
+        - heading "Дидактика для уроков класса" [level=2] [ref=e88]
+        - generic [ref=e89]:
+          - button "Рабочие листы 0" [ref=e90] [cursor=pointer]
+          - button "Тесты 0" [ref=e91] [cursor=pointer]
+          - button "Карточки 0" [ref=e92] [cursor=pointer]
+      - region "Список учеников" [ref=e93]:
+        - generic [ref=e94]:
+          - heading "Список учеников" [level=2] [ref=e95]
+          - generic [ref=e96]:
+            - generic [ref=e97]:
+              - img [ref=e98]
+              - generic [ref=e100]:
+                - searchbox "Поиск по ученикам" [ref=e101]
+                - button "Голосовой ввод" [ref=e102] [cursor=pointer]:
+                  - img [ref=e103]
+            - generic [ref=e105]:
+              - combobox "Фильтр учеников" [ref=e106] [cursor=pointer]:
+                - option "Все ученики" [selected]
+                - option "Есть на проверке"
+                - option "Без активности"
+                - option "В архиве"
+              - img
+            - generic [ref=e107]:
+              - combobox "Сортировка учеников" [ref=e108] [cursor=pointer]:
+                - option "По активности" [selected]
+                - option "По прогрессу"
+                - option "По фамилии"
+                - option "Сначала новые"
+              - img
+        - table "Список учеников" [ref=e109]:
+          - rowgroup [ref=e118]:
+            - row "# Ученик Прогресс Как считается прогресс На проверке Выполнено Последняя активность Действия" [ref=e119]:
+              - columnheader "#" [ref=e120]
+              - columnheader "Ученик" [ref=e121]
+              - columnheader "Прогресс Как считается прогресс" [ref=e122]:
+                - generic [ref=e123]:
+                  - text: Прогресс
+                  - button "Как считается прогресс" [ref=e124] [cursor=pointer]:
+                    - img [ref=e125]
+              - columnheader "На проверке" [ref=e127]
+              - columnheader "Выполнено" [ref=e128]
+              - columnheader "Последняя активность" [ref=e129]
+              - columnheader "Действия" [ref=e130]
+          - rowgroup [ref=e131]:
+            - row "1 Алиса Новикова 92% 0 18 сегодня в 10:24 Действия для Алиса Новикова" [ref=e132]:
+              - cell "1" [ref=e133]
+              - rowheader "Алиса Новикова" [ref=e134]:
+                - button "Алиса Новикова" [ref=e135] [cursor=pointer]:
+                  - generic [ref=e137]: Алиса Новикова
+              - cell "92%" [ref=e138]:
+                - generic [ref=e139]:
+                  - progressbar [ref=e140]
+                  - generic [ref=e141]: 92%
+              - cell "0" [ref=e142]:
+                - generic [ref=e143]:
+                  - img [ref=e144]
+                  - text: "0"
+              - cell "18" [ref=e146]:
+                - generic [ref=e147]:
+                  - img [ref=e148]
+                  - text: "18"
+              - cell "сегодня в 10:24" [ref=e150]:
+                - time [ref=e151]: сегодня в 10:24
+              - cell "Действия для Алиса Новикова" [ref=e152]:
+                - button "Действия для Алиса Новикова" [ref=e153] [cursor=pointer]
+            - row "2 Максим Петров 88% 1 17 сегодня в 09:47 Действия для Максим Петров" [ref=e155]:
+              - cell "2" [ref=e156]
+              - rowheader "Максим Петров" [ref=e157]:
+                - button "Максим Петров" [ref=e158] [cursor=pointer]:
+                  - generic [ref=e160]: Максим Петров
+              - cell "88%" [ref=e161]:
+                - generic [ref=e162]:
+                  - progressbar [ref=e163]
+                  - generic [ref=e164]: 88%
+              - cell "1" [ref=e165]:
+                - generic [ref=e166]:
+                  - img [ref=e167]
+                  - text: "1"
+              - cell "17" [ref=e169]:
+                - generic [ref=e170]:
+                  - img [ref=e171]
+                  - text: "17"
+              - cell "сегодня в 09:47" [ref=e173]:
+                - time [ref=e174]: сегодня в 09:47
+              - cell "Действия для Максим Петров" [ref=e175]:
+                - button "Действия для Максим Петров" [ref=e176] [cursor=pointer]
+            - row "3 София Иванова 85% 0 16 вчера в 16:32 Действия для София Иванова" [ref=e178]:
+              - cell "3" [ref=e179]
+              - rowheader "София Иванова" [ref=e180]:
+                - button "София Иванова" [ref=e181] [cursor=pointer]:
+                  - generic [ref=e183]: София Иванова
+              - cell "85%" [ref=e184]:
+                - generic [ref=e185]:
+                  - progressbar [ref=e186]
+                  - generic [ref=e187]: 85%
+              - cell "0" [ref=e188]:
+                - generic [ref=e189]:
+                  - img [ref=e190]
+                  - text: "0"
+              - cell "16" [ref=e192]:
+                - generic [ref=e193]:
+                  - img [ref=e194]
+                  - text: "16"
+              - cell "вчера в 16:32" [ref=e196]:
+                - time [ref=e197]: вчера в 16:32
+              - cell "Действия для София Иванова" [ref=e198]:
+                - button "Действия для София Иванова" [ref=e199] [cursor=pointer]
+            - row "4 Артём Смирнов 83% 0 15 вчера в 15:18 Действия для Артём Смирнов" [ref=e201]:
+              - cell "4" [ref=e202]
+              - rowheader "Артём Смирнов" [ref=e203]:
+                - button "Артём Смирнов" [ref=e204] [cursor=pointer]:
+                  - generic [ref=e206]: Артём Смирнов
+              - cell "83%" [ref=e207]:
+                - generic [ref=e208]:
+                  - progressbar [ref=e209]
+                  - generic [ref=e210]: 83%
+              - cell "0" [ref=e211]:
+                - generic [ref=e212]:
+                  - img [ref=e213]
+                  - text: "0"
+              - cell "15" [ref=e215]:
+                - generic [ref=e216]:
+                  - img [ref=e217]
+                  - text: "15"
+              - cell "вчера в 15:18" [ref=e219]:
+                - time [ref=e220]: вчера в 15:18
+              - cell "Действия для Артём Смирнов" [ref=e221]:
+                - button "Действия для Артём Смирнов" [ref=e222] [cursor=pointer]
+            - row "5 Полина Кузнецова 78% 0 14 вчера в 14:55 Действия для Полина Кузнецова" [ref=e224]:
+              - cell "5" [ref=e225]
+              - rowheader "Полина Кузнецова" [ref=e226]:
+                - button "Полина Кузнецова" [ref=e227] [cursor=pointer]:
+                  - generic [ref=e229]: Полина Кузнецова
+              - cell "78%" [ref=e230]:
+                - generic [ref=e231]:
+                  - progressbar [ref=e232]
+                  - generic [ref=e233]: 78%
+              - cell "0" [ref=e234]:
+                - generic [ref=e235]:
+                  - img [ref=e236]
+                  - text: "0"
+              - cell "14" [ref=e238]:
+                - generic [ref=e239]:
+                  - img [ref=e240]
+                  - text: "14"
+              - cell "вчера в 14:55" [ref=e242]:
+                - time [ref=e243]: вчера в 14:55
+              - cell "Действия для Полина Кузнецова" [ref=e244]:
+                - button "Действия для Полина Кузнецова" [ref=e245] [cursor=pointer]
+            - row "6 Егор Соколов 76% 0 14 вчера в 14:20 Действия для Егор Соколов" [ref=e247]:
+              - cell "6" [ref=e248]
+              - rowheader "Егор Соколов" [ref=e249]:
+                - button "Егор Соколов" [ref=e250] [cursor=pointer]:
+                  - generic [ref=e252]: Егор Соколов
+              - cell "76%" [ref=e253]:
+                - generic [ref=e254]:
+                  - progressbar [ref=e255]
+                  - generic [ref=e256]: 76%
+              - cell "0" [ref=e257]:
+                - generic [ref=e258]:
+                  - img [ref=e259]
+                  - text: "0"
+              - cell "14" [ref=e261]:
+                - generic [ref=e262]:
+                  - img [ref=e263]
+                  - text: "14"
+              - cell "вчера в 14:20" [ref=e265]:
+                - time [ref=e266]: вчера в 14:20
+              - cell "Действия для Егор Соколов" [ref=e267]:
+                - button "Действия для Егор Соколов" [ref=e268] [cursor=pointer]
+            - row "7 Мария Орлова 74% 0 13 вчера в 13:58 Действия для Мария Орлова" [ref=e270]:
+              - cell "7" [ref=e271]
+              - rowheader "Мария Орлова" [ref=e272]:
+                - button "Мария Орлова" [ref=e273] [cursor=pointer]:
+                  - generic [ref=e275]: Мария Орлова
+              - cell "74%" [ref=e276]:
+                - generic [ref=e277]:
+                  - progressbar [ref=e278]
+                  - generic [ref=e279]: 74%
+              - cell "0" [ref=e280]:
+                - generic [ref=e281]:
+                  - img [ref=e282]
+                  - text: "0"
+              - cell "13" [ref=e284]:
+                - generic [ref=e285]:
+                  - img [ref=e286]
+                  - text: "13"
+              - cell "вчера в 13:58" [ref=e288]:
+                - time [ref=e289]: вчера в 13:58
+              - cell "Действия для Мария Орлова" [ref=e290]:
+                - button "Действия для Мария Орлова" [ref=e291] [cursor=pointer]
+        - generic [ref=e293]:
+          - status [ref=e294]: 1–7 из 24
+          - generic [ref=e295]:
+            - button "Предыдущая страница учеников" [disabled] [ref=e296]:
+              - img [ref=e297]
+            - button "Следующая страница учеников" [ref=e299] [cursor=pointer]:
+              - img [ref=e300]

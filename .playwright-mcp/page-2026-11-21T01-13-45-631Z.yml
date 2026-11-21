@@ -1,0 +1,76 @@
+- generic [ref=e65]:
+  - link "Перейти к содержимому" [ref=e66] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e67]:
+    - button "UrokAI" [ref=e68] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e72] [cursor=pointer]:
+      - img [ref=e73]
+      - text: Меню
+  - main [ref=e75]:
+    - group "Действия кабинета" [ref=e76]:
+      - generic [ref=e77]:
+        - button "Поиск" [ref=e78] [cursor=pointer]:
+          - img [ref=e79]
+        - button "Уведомления" [ref=e82] [cursor=pointer]:
+          - img [ref=e83]
+        - button "Профиль · Анна Соколова" [ref=e85] [cursor=pointer]: АС
+        - button "Выйти" [ref=e86] [cursor=pointer]:
+          - img [ref=e87]
+    - generic [ref=e89]:
+      - generic [ref=e90]:
+        - heading "Проверка работ" [level=1] [ref=e91]
+        - button "Загрузить работу" [ref=e93] [cursor=pointer]
+      - region "Конвейер проверки" [ref=e94]:
+        - region "Очередь работ" [ref=e95]:
+          - generic [ref=e96]:
+            - heading "Доли" [level=2] [ref=e97]
+            - paragraph [ref=e98]: 3Д · Математика
+          - generic [ref=e99]:
+            - combobox "Работа ученика" [ref=e102] [cursor=pointer]:
+              - generic [ref=e103]: Максим Петров · Доли · оценка 3
+              - img
+            - generic [ref=e104]:
+              - button "Предыдущая работа" [disabled] [ref=e105]:
+                - img [ref=e106]
+              - button "Следующая работа" [ref=e108] [cursor=pointer]:
+                - img [ref=e109]
+            - generic [ref=e111]:
+              - status [ref=e112]: 1 из 2 работ
+              - progressbar "Позиция в очереди" [ref=e113]
+        - generic [ref=e114]:
+          - region "Работа ученика" [ref=e115]:
+            - generic [ref=e116]:
+              - heading "Работа ученика" [level=2] [ref=e117]
+              - generic [ref=e118]:
+                - group "Страницы скана" [ref=e119]:
+                  - button "Предыдущая страница" [disabled] [ref=e120]:
+                    - img [ref=e121]
+                  - generic [ref=e123]: 1 из 1
+                  - button "Следующая страница" [disabled] [ref=e124]:
+                    - img [ref=e125]
+                - group "Масштаб скана" [ref=e127]:
+                  - button "Уменьшить масштаб" [ref=e128] [cursor=pointer]:
+                    - img [ref=e129]
+                  - combobox "Масштаб скана" [ref=e132] [cursor=pointer]:
+                    - generic [ref=e133]: 100%
+                    - img [ref=e135]
+                  - button "Увеличить масштаб" [ref=e137] [cursor=pointer]:
+                    - img [ref=e138]
+            - generic "Область скана" [ref=e140]:
+              - img "Скан ученической работы" [ref=e143]
+          - generic [ref=e144]:
+            - paragraph [ref=e145]: У задания нет критериев. Оценку и комментарий можно сохранить без них.
+            - region "Оценка выставлена" [ref=e146]:
+              - generic [ref=e147]:
+                - heading "Оценка выставлена" [level=2] [ref=e148]
+                - paragraph [ref=e149]: Она сохранена в журнале и видна ученику, родителю и учителю.
+              - status [ref=e150]:
+                - text: Оценка
+                - strong [ref=e151]: "3"
+              - paragraph [ref=e152]: "Ответ помощника — Задание не указано, невозможно проверить соответствие. — Отсутствует ученическая работа для анализа. — Нет решения, хода рассуждений или ответа. — Требуется предоставить текст работы или описание выполнения задания. — Оценка: 2 (работа не может быть проверена). Ответ помощника Верно: Ученик выполнил задание по теме \"Приведение дробей к общему знаменателю\". Показан ход решения, использованы правильные формулы. Итоговый ответ соответствует условию задачи. Нужно исправить: В одном из шагов ошибка в нахождении НОК (нужно пересчитать). Не указаны пояснения к действиям, что снижает понятность решения. Оценка: 4"
+            - generic [ref=e153]:
+              - generic [ref=e154] [cursor=pointer]:
+                - switch "Автопереход к следующей" [checked] [ref=e155]
+                - generic [ref=e156]: Автопереход к следующей
+              - button "Как работает автопереход" [ref=e157] [cursor=pointer]:
+                - img [ref=e158]

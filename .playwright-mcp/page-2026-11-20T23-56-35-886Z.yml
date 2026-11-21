@@ -1,0 +1,67 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e10]:
+      - button "Главная" [ref=e11] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e14]: Главная
+      - button "Посещаемость" [ref=e15] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: Посещаемость
+      - button "Оценки" [ref=e19] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e22]: Оценки
+  - main [ref=e23]:
+    - group "Действия кабинета" [ref=e24]:
+      - generic [ref=e25]:
+        - combobox "Роль" [ref=e27] [cursor=pointer]:
+          - generic [ref=e28]: "Роль:"
+          - generic [ref=e29]: Родитель
+          - img [ref=e31]
+        - 'button "Уведомления: 2" [ref=e34] [cursor=pointer]':
+          - img [ref=e35]
+          - generic [ref=e37]: "2"
+        - button "Профиль · Ольга Соколова" [ref=e38] [cursor=pointer]: ОС
+    - generic [ref=e40]:
+      - generic [ref=e41]:
+        - paragraph [ref=e42]: Пт, 20 ноября
+        - heading "Личный кабинет родителя" [level=1] [ref=e43]
+        - paragraph [ref=e44]: Успеваемость и посещаемость вашего ребёнка
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - img [ref=e47]
+          - text: Мой ребёнок
+        - combobox "Мой ребёнок" [ref=e50] [cursor=pointer]:
+          - generic [ref=e51]: Соколов Илья, 5В
+          - img [ref=e53]
+      - generic [ref=e55]:
+        - region "Успеваемость" [ref=e56]:
+          - generic [ref=e57]:
+            - heading "Успеваемость" [level=2] [ref=e58]:
+              - img [ref=e59]
+              - text: Успеваемость
+            - combobox "Учебный период" [active] [ref=e63] [cursor=pointer]:
+              - generic [ref=e64]: 4-я четверть
+              - img [ref=e66]
+          - status [ref=e68]: За выбранную четверть оценок пока нет.
+        - region "Посещаемость" [ref=e69]:
+          - generic [ref=e70]:
+            - heading "Посещаемость" [level=2] [ref=e71]:
+              - img [ref=e72]
+              - text: Посещаемость
+            - combobox "Месяц посещаемости" [ref=e75] [cursor=pointer]:
+              - generic [ref=e76]: Ноябрь
+              - img [ref=e78]
+          - generic [ref=e80]:
+            - generic [ref=e81]:
+              - term [ref=e82]: Присутствовал
+              - definition [ref=e83]: "0"
+            - generic [ref=e84]:
+              - term [ref=e85]: Был на больничном
+              - definition [ref=e86]: "0"
+            - generic [ref=e87]:
+              - term [ref=e88]: Пропусков
+              - definition [ref=e89]: "0"
+          - status [ref=e90]: За выбранный месяц записей пока нет.

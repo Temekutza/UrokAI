@@ -17,7 +17,7 @@ export function ClassOverview({ onClass, reviews }: Props) {
   return (
     <section className={`${cardStyles.panel} ${styles.classes}`} aria-labelledby="classes-heading">
       <header className={`${cardStyles.panel__header} ${styles.classes__header}`}>
-        <h2 id="classes-heading" className={cardStyles.panel__heading}>Классы</h2>
+        <h2 id="classes-heading" className={cardStyles.panel__heading}>Ученики</h2>
       </header>
       {groups.map(({ label, classes: group }) => (
         <div className={styles.classes__group} key={label}>

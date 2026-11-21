@@ -1,0 +1,31 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e107]:
+    - button "UrokAI" [ref=e108] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e112]:
+      - button "Главная" [ref=e113] [cursor=pointer]:
+        - img [ref=e114]
+        - generic [ref=e116]: Главная
+      - button "Посещаемость" [ref=e117] [cursor=pointer]:
+        - img [ref=e118]
+        - generic [ref=e120]: Посещаемость
+      - button "Оценки" [ref=e121] [cursor=pointer]:
+        - img [ref=e122]
+        - generic [ref=e124]: Оценки
+    - navigation "Настройки" [ref=e125]:
+      - button "Настройки" [ref=e126] [cursor=pointer]:
+        - img [ref=e127]
+        - generic [ref=e129]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e130]:
+          - generic [ref=e131]: "Роль:"
+          - button "Роль" [ref=e132] [cursor=pointer]: Родитель
+          - img
+        - 'button "Уведомления: 2" [ref=e133] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e57]: "2"
+        - button "Профиль · Ольга Соколова" [ref=e134] [cursor=pointer]: ОС
+    - status [ref=e135]: Загрузка…

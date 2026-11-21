@@ -1,0 +1,528 @@
+{
+  "batch_id": "pilot-1",
+  "dry_run": false,
+  "limits": {
+    "files": 30,
+    "uncompressed_bytes": 314572800,
+    "pdf_pages": 100
+  },
+  "selected_files": 25,
+  "selected_bytes": 23000577,
+  "missing": [
+    "русский язык и литература/4Г русский язык 06.10/1.jpg"
+  ],
+  "encoding_rows": 1220,
+  "classified_rows": 921,
+  "ambiguous_rows": 211,
+  "imported_materials": 0,
+  "unchanged_materials": 20,
+  "failed_materials": 0,
+  "pdf_pages_read": 19,
+  "groups": [
+    {
+      "id": "case",
+      "title": "Кейс",
+      "reason": "PDF с обычным текстом и корректным именем UTF-8",
+      "material_key": "lib-33509e2c656322d4",
+      "status": "imported",
+      "text_status": "extracted",
+      "class_name": "",
+      "subject": "",
+      "topic": "",
+      "type": "other",
+      "files": [
+        {
+          "entry_id": "3e3466df9f7efbe10a39",
+          "path": "Образование/Кейс.pdf",
+          "role": "primary_document",
+          "bytes": 158545,
+          "sha256": "8a0b57846155889bdf32c47b6d21a204eed6246b5adcd18c711e801086d2e6f5",
+          "status": "read",
+          "text_status": "extracted"
+        }
+      ]
+    },
+    {
+      "id": "phoenicia",
+      "title": "Финикия",
+      "reason": "Связанный комплект сканов одного задания, класс 5А",
+      "material_key": "lib-4fdfe6ac97f5c0d8",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "5А",
+      "subject": "",
+      "topic": "Финикия",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "bcaab99bc995debc181f",
+          "path": "история и обществознание/5А класс Финикия 08.10/1.pdf",
+          "role": "primary_document",
+          "bytes": 193363,
+          "sha256": "539cd0b0265b19476890169ae63dc3681815548932330460f230afcaf41a9127",
+          "status": "read",
+          "text_status": "scanned"
+        },
+        {
+          "entry_id": "c0780c74028010bfe449",
+          "path": "история и обществознание/5А класс Финикия 08.10/2.pdf",
+          "role": "scan_page",
+          "bytes": 172233,
+          "sha256": "06b27e0eb21780b859a5f0ce0704527c851e5d530567afa44de66a77916eb2b9",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "speech",
+      "title": "Речь Посполитая",
+      "reason": "Скан теста, класс 7Г",
+      "material_key": "lib-3923696a97d63b48",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "7Г",
+      "subject": "",
+      "topic": "Речь посполитая",
+      "type": "test",
+      "files": [
+        {
+          "entry_id": "4a616729bcb6c2da655e",
+          "path": "история и обществознание/7Г тест Речь посполитая ВИ/1.pdf",
+          "role": "primary_document",
+          "bytes": 221847,
+          "sha256": "d4749e102d4b0cbf7742b1cbc2a25b2f272f14a34ca6b88df2c3cf41d38c34de",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "society",
+      "title": "Обществознание: тест",
+      "reason": "Предмет указан в папке, класс 9А",
+      "material_key": "lib-2b134aabb3ed10b6",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "9А",
+      "subject": "Обществознание",
+      "topic": "письм вопрос",
+      "type": "test",
+      "files": [
+        {
+          "entry_id": "72bca9540125e734d32f",
+          "path": "история и обществознание/9А обществознание тест + письм вопрос/1.pdf",
+          "role": "primary_document",
+          "bytes": 615236,
+          "sha256": "f3d2cada78bbe7ac1896b9b5880ca538e965e50e8a953c1ee49216c352b063e6",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "history-6",
+      "title": "История, 6Б",
+      "reason": "История, класс 6Б",
+      "material_key": "lib-0265310e782f774f",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "6Б",
+      "subject": "История",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "69aee1ea58f81858d4b9",
+          "path": "история и обществознание/6Б история 08.10/1.pdf",
+          "role": "primary_document",
+          "bytes": 218128,
+          "sha256": "838adf1bbce82971cee1ca52e9ac7a23b0c6c1478633887a4f260853e3abf512",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "history-9",
+      "title": "История, 9А",
+      "reason": "История, класс 9А",
+      "material_key": "lib-8541e7ee453a5071",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "9А",
+      "subject": "История",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "91de63d4563d25fe50af",
+          "path": "история и обществознание/9А история/1.pdf",
+          "role": "primary_document",
+          "bytes": 233020,
+          "sha256": "12aa5559ba4e00755f2adfbb324135e7dc3acc776462182bd8f54e85868880d3",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "russian-photos",
+      "title": "Русский язык — фотографии",
+      "reason": "Серия фотографий и пара похожих имён с разным CRC",
+      "material_key": "lib-50a665498b367bdc",
+      "status": "imported",
+      "text_status": "none",
+      "class_name": "4Г",
+      "subject": "Русский язык",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "9657b861464fafc91718",
+          "path": "русский язык и литература/4Г русский язык 06.10/10.jpg",
+          "role": "primary_document",
+          "bytes": 3690566,
+          "sha256": "87b5c7076c1c03580e963986a634dea5dff7eb72fa1ce26e3f8f2198f06c9c06",
+          "status": "read",
+          "text_status": "none"
+        },
+        {
+          "entry_id": "eea2dabc0aafe40a1b78",
+          "path": "русский язык и литература/4Г русский язык 06.10/10..jpg",
+          "role": "scan_page",
+          "bytes": 3053766,
+          "sha256": "f0d4435c57498d016e01085a2405db4b762c69c67122d408ac15cf45da02c132",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    },
+    {
+      "id": "literature-5",
+      "title": "Литература, 5В",
+      "reason": "Литература, класс 5В",
+      "material_key": "lib-836ff697b8c16900",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "5В",
+      "subject": "Литература",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "bac83c4ad9596128871d",
+          "path": "русский язык и литература/5В литература 09.10/1.pdf",
+          "role": "primary_document",
+          "bytes": 1339608,
+          "sha256": "9934dd824c361b9bef3ad6ac55ec900e077545684edd15cd9259445db90fe484",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "native-5",
+      "title": "Родной язык, 5В",
+      "reason": "Родной язык, класс 5В",
+      "material_key": "lib-513135af5abc8151",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "5В",
+      "subject": "Родной язык",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "b03ee969a96dce286aff",
+          "path": "русский язык и литература/5В родной язык 07.10/2.pdf",
+          "role": "primary_document",
+          "bytes": 1146981,
+          "sha256": "188439c962805bbb65875523de84657d6b33dcb5c6d07436de52b92d83b65805",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "literature-8",
+      "title": "Литература, 8В",
+      "reason": "Один файл из подборки 8В",
+      "material_key": "lib-c8460b4956a1a96b",
+      "status": "imported",
+      "text_status": "none",
+      "class_name": "8В",
+      "subject": "Литература",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "5236ac3c713dbce0e275",
+          "path": "русский язык и литература/8В Литература 07.10/10.jpeg",
+          "role": "primary_document",
+          "bytes": 1621143,
+          "sha256": "eb1be4edb3948e9745c7d711b854b3dfc3ea0ef7fb78c65c42dd789dda9fa968",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    },
+    {
+      "id": "math-expr",
+      "title": "Числовые выражения",
+      "reason": "DOCX и две иллюстрации одной папки, математика, 2Б",
+      "material_key": "lib-cb409967000a3937",
+      "status": "imported",
+      "text_status": "extracted",
+      "class_name": "2Б",
+      "subject": "Математика",
+      "topic": "Числовые выражения",
+      "type": "worksheet",
+      "files": [
+        {
+          "entry_id": "52ce530405c97568a4c7",
+          "path": "начальная школа 1/Математика 2 Б. Числовые выражения/СР + и - в 100.docx",
+          "role": "primary_document",
+          "bytes": 13795,
+          "sha256": "363e4194ba304ac06fa2fa8545efccc579a4c1bf1c1324b39fbd3aa47b120f4d",
+          "status": "read",
+          "text_status": "extracted"
+        },
+        {
+          "entry_id": "5a6b5b556e759c05bd6e",
+          "path": "начальная школа 1/Математика 2 Б. Числовые выражения/10.jpg",
+          "role": "illustration",
+          "bytes": 87655,
+          "sha256": "9d293262b0dacba7866f0cb74baf8b0b3f711887dd9e304793fc2f7297e67a9d",
+          "status": "read",
+          "text_status": "none"
+        },
+        {
+          "entry_id": "c93a4efcd87508b0b906",
+          "path": "начальная школа 1/Математика 2 Б. Числовые выражения/11.jpg",
+          "role": "illustration",
+          "bytes": 89179,
+          "sha256": "7ef67b00518a3542c28dc8f1cc0bef91c9c5b73ad51fc194e1d2ba16f7d9818f",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    },
+    {
+      "id": "sentences",
+      "title": "Деформированные предложения",
+      "reason": "DOCX по русскому языку, 2Б",
+      "material_key": "lib-c074d9cd792e0324",
+      "status": "imported",
+      "text_status": "scanned",
+      "class_name": "2Б",
+      "subject": "Русский язык",
+      "topic": "",
+      "type": "other",
+      "files": [
+        {
+          "entry_id": "122b0c77200fa2da4b0c",
+          "path": "начальная школа 1/Русский язык 2 Б/Деформированные предложения. Точки.docx",
+          "role": "primary_document",
+          "bytes": 181385,
+          "sha256": "5db6651c38d94034ba58de2edf88570923d26c5cce9ef71d1f30089f45f0831f",
+          "status": "read",
+          "text_status": "scanned"
+        }
+      ]
+    },
+    {
+      "id": "vocab",
+      "title": "Словарный диктант",
+      "reason": "Диктант, русский язык, 4А",
+      "material_key": "lib-fd1a09b13efd504c",
+      "status": "imported",
+      "text_status": "extracted",
+      "class_name": "4А",
+      "subject": "Русский язык",
+      "topic": "",
+      "type": "dictation",
+      "files": [
+        {
+          "entry_id": "9b0e65e63c55ca649662",
+          "path": "начальная школа 1/Русский язык 4 А/Словарный диктант.docx",
+          "role": "primary_document",
+          "bytes": 11969,
+          "sha256": "f344f0a1f5585f09dd36ebbca7420a416cd084746bff9118cd5d140f697a263f",
+          "status": "read",
+          "text_status": "extracted"
+        }
+      ]
+    },
+    {
+      "id": "math-dict",
+      "title": "Нумерация многозначных чисел",
+      "reason": "Математический диктант, 4А",
+      "material_key": "lib-c4cdf42a8952a3b3",
+      "status": "imported",
+      "text_status": "extracted",
+      "class_name": "4А",
+      "subject": "Математика",
+      "topic": "ческий",
+      "type": "dictation",
+      "files": [
+        {
+          "entry_id": "ec263b9532f6c416687a",
+          "path": "начальная школа 1/Математический диктант 4 А/МД. Нумерация многозначных  чисел.docx",
+          "role": "primary_document",
+          "bytes": 112665,
+          "sha256": "cba106fa3ff6d88c5e694d72d292497333cb6c8531d8449fbbbf2901abcf6572",
+          "status": "read",
+          "text_status": "extracted"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "title": "Явления природы",
+      "reason": "Окружающий мир, 2Б, DOCX",
+      "material_key": "lib-23d44ceeb1c05803",
+      "status": "imported",
+      "text_status": "extracted",
+      "class_name": "2Б",
+      "subject": "Окружающий мир",
+      "topic": "",
+      "type": "test",
+      "files": [
+        {
+          "entry_id": "1181c58c2ff40c1af596",
+          "path": "начальная школа 1/Окружающий мир 2 Б/ПР Явления природы. Температура и термометр. Что такое погода.docx",
+          "role": "primary_document",
+          "bytes": 16075,
+          "sha256": "7ceca882dffe13b0242b652728d015bb0a5fd41a7581e028a3ebd9f896143f29",
+          "status": "read",
+          "text_status": "extracted"
+        }
+      ]
+    },
+    {
+      "id": "dictation-doc",
+      "title": "Диктант",
+      "reason": "Старый DOC без конвертации, 2А",
+      "material_key": "lib-ed4542204016cda4",
+      "status": "imported",
+      "text_status": "deferred",
+      "class_name": "2А",
+      "subject": "Русский язык",
+      "topic": "РУС",
+      "type": "dictation",
+      "files": [
+        {
+          "entry_id": "36605c39df7281404e7b",
+          "path": "начальная школа 2/ДИКТАНТ ПО РУС ЯЗ 2А/Диктант.doc",
+          "role": "primary_document",
+          "bytes": 23552,
+          "sha256": "ef55bcabe8b4135e4eebec8aa98fac3316b38bd70aa6e4cab71ebe9a1098a9b7",
+          "status": "read",
+          "text_status": "deferred"
+        }
+      ]
+    },
+    {
+      "id": "nature-doc",
+      "title": "Природа и рукотворный мир",
+      "reason": "Старый DOC, окружающий мир, 2А",
+      "material_key": "lib-5ecf902bc62baf0a",
+      "status": "imported",
+      "text_status": "deferred",
+      "class_name": "2А",
+      "subject": "Окружающий мир",
+      "topic": "",
+      "type": "test",
+      "files": [
+        {
+          "entry_id": "5336a3488167472005ca",
+          "path": "начальная школа 2/окружающий мир 2А/Тест. Природа и рукотворный мир.doc",
+          "role": "primary_document",
+          "bytes": 29184,
+          "sha256": "77a85e93753c9a81f2618c85011d47ac19aeed508d9ef553d11c906633d37ed5",
+          "status": "read",
+          "text_status": "deferred"
+        }
+      ]
+    },
+    {
+      "id": "math-2a",
+      "title": "Математика, 2А",
+      "reason": "Два изображения из вложенного архива начальной школы",
+      "material_key": "lib-59966431684dcc42",
+      "status": "imported",
+      "text_status": "none",
+      "class_name": "2А",
+      "subject": "Математика",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "d27582aa00e32449e92d",
+          "path": "начальная школа 2/математика 2А/1.JPG",
+          "role": "primary_document",
+          "bytes": 3137089,
+          "sha256": "9e3423689f71b8898346fb2327c5816ee8f05ed45090c53e635ce50d3674e3de",
+          "status": "read",
+          "text_status": "none"
+        },
+        {
+          "entry_id": "b883a277a003088eb6aa",
+          "path": "начальная школа 2/математика 2А/10.JPG",
+          "role": "scan_page",
+          "bytes": 3208259,
+          "sha256": "915fc3ad9e24177ba522327bda79d6eabf56136ceef741e8d60ff7661c31a726",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    },
+    {
+      "id": "world-4",
+      "title": "Окружающий мир, 4А",
+      "reason": "Изображение, окружающий мир, 4А",
+      "material_key": "lib-8f6520d8a8cddfc9",
+      "status": "imported",
+      "text_status": "none",
+      "class_name": "4А",
+      "subject": "Окружающий мир",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "69257bb5abcd980d7460",
+          "path": "начальная школа 1/Окружающий мир 4 А/1.jpg",
+          "role": "primary_document",
+          "bytes": 86204,
+          "sha256": "e31ef3f6075fe8b8ce86e3cd39f8247ac74a9dea1b1b448d1c98f7f64493d2fc",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    },
+    {
+      "id": "reading-2",
+      "title": "Чтение, 2А",
+      "reason": "Изображение по чтению, 2А",
+      "material_key": "lib-9d27b758a901937a",
+      "status": "imported",
+      "text_status": "none",
+      "class_name": "2А",
+      "subject": "Литературное чтение",
+      "topic": "",
+      "type": "scan",
+      "files": [
+        {
+          "entry_id": "2fb97fa2e3f3a5b6017e",
+          "path": "начальная школа 2/чтение 2А/1.JPG",
+          "role": "primary_document",
+          "bytes": 3339130,
+          "sha256": "bf87ac30cd8c7f6eacc9cac57b98f2fc4037ae08a782136e2ada2cd75b3306c5",
+          "status": "read",
+          "text_status": "none"
+        }
+      ]
+    }
+  ]
+}

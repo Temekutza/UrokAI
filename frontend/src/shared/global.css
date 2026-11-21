@@ -38,3 +38,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 3px;
 }
 ::selection { color: #101125; background: #b7e6e2; }
+
+@media (max-width: 760px) {
+  dialog {
+    max-width: calc(100vw - 16px);
+    max-height: calc(var(--app-vvh, 100dvh) - 16px);
+  }
+}

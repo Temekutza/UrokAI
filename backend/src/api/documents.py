@@ -2,11 +2,12 @@ from typing import Literal
 from urllib.parse import unquote
 
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from features.archive import archive_files, archive_note
 from features.documents import forward_compose, forward_document
+from features.session import require_account
 
 router = APIRouter()
 MAX_BYTES = 20 * 1024 * 1024
@@ -43,9 +44,10 @@ async def documents(
     prompt: str = Form(""),
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
     criterion: str = Form(""),
+    account: dict[str, str] = Depends(require_account),
 ) -> dict[str, object]:
     uploads = await _uploads(file)
-    archive_files(uploads, "source")
+    archive_files(uploads, "source", account["id"])
     try:
         answer = forward_document(uploads, prompt, provider, criterion)
     except httpx.HTTPStatusError as error:
@@ -58,14 +60,19 @@ async def documents(
 
 @router.post("/compose")
 async def compose(
-    file: list[UploadFile] = File(...),
     prompt: str = Form(...),
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
+    slides: str = Form(""),
+    file: list[UploadFile] = File(default=[]),
+    account: dict[str, str] = Depends(require_account),
 ) -> Response:
     uploads = await _uploads(file)
-    archive_files(uploads, "source")
+    if uploads:
+        archive_files(uploads, "source", account["id"])
+    if not uploads and not slides.strip():
+        raise HTTPException(status_code=415, detail="Прикрепите файл")
     try:
-        content, disposition = forward_compose(uploads, prompt, provider)
+        content, disposition = forward_compose(uploads, prompt, provider, slides.strip() or None)
     except httpx.HTTPStatusError as error:
         raise _ai_error(error) from error
     except Exception as error:
@@ -74,7 +81,11 @@ async def compose(
     if "filename*=" in disposition:
         encoded = disposition.split("filename*=UTF-8''", 1)[-1].split(";", 1)[0]
         name = unquote(encoded) or name
-    archive_files([(name, content, "application/vnd.openxmlformats-officedocument.presentationml.presentation")], "presentation")
+    archive_files(
+        [(name, content, "application/vnd.openxmlformats-officedocument.presentationml.presentation")],
+        "presentation",
+        account["id"],
+    )
     archive_note("presentation", prompt, name, provider)
     return Response(
         content=content,

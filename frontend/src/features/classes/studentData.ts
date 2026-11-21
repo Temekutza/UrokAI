@@ -1,3 +1,4 @@
+import { textMatches } from '../../shared/fuzzySearch';
 import type { ReviewWork } from '../review/types';
 import { classDemoDay } from './mockStudents';
 import type { ClassStudent, StudentFilter, StudentName, StudentSort } from './types';
@@ -40,31 +41,18 @@ export const classRoster = (students: readonly ClassStudent[], classId: string, 
   });
 };
 
-export const classAttendance = (students: readonly ClassStudent[]) => {
-  let present = 0;
-  let lessons = 0;
-  for (const student of students) {
-    present += student.present;
-    lessons += student.lessons;
-  }
-  return lessons > 0 ? Math.round(present / lessons * 100) : null;
-};
-
 const activity = (student: ClassStudent) => student.lastActivity ? Date.parse(student.lastActivity) || 0 : 0;
 const sorters: Record<StudentSort, (a: ClassStudent, b: ClassStudent) => number> = {
-  activity: (a, b) => activity(b) - activity(a),
-  progress: (a, b) => b.progress - a.progress,
   name: (a, b) => collator.compare(a.lastName, b.lastName) || collator.compare(a.firstName, b.firstName),
-  newest: (a, b) => b.joinedAt - a.joinedAt,
+  progress: (a, b) => b.progress - a.progress,
+  activity: (a, b) => activity(b) - activity(a),
 };
 
 export const findClassStudents = (students: readonly ClassStudent[], query: string, filter: StudentFilter, sort: StudentSort) => {
-  const terms = normalize(query).split(' ').filter(Boolean);
   return students.filter((student) => {
     if (student.archived !== (filter === 'archived')) return false;
     if (filter === 'review' && student.pending === 0) return false;
     if (filter === 'inactive' && student.lastActivity) return false;
-    const name = normalize(studentName(student));
-    return terms.every((term) => name.includes(term));
+    return textMatches(query, studentName(student));
   }).sort(sorters[sort]);
 };

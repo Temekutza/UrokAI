@@ -18,14 +18,14 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".ti
 TEXT_SUFFIXES = {".txt", ".md", ".csv"}
 
 
-def read_document(filename: str, data: bytes) -> dict[str, object]:
+def read_document(filename: str, data: bytes, prefer: str = "yandex") -> dict[str, object]:
     if not data:
         raise ValueError("Файл пустой")
     if len(data) > MAX_BYTES:
         raise ValueError("Файл больше 20 МБ")
     suffix = Path(filename or "").suffix.lower()
     if suffix == ".pdf":
-        return _pdf(data)
+        return _pdf(data, prefer)
     if suffix == ".docx":
         return _docx(data)
     if suffix == ".pptx":
@@ -33,8 +33,11 @@ def read_document(filename: str, data: bytes) -> dict[str, object]:
     if suffix in TEXT_SUFFIXES:
         return {"kind": "text", "text": _decode(data), "steps": ["text"]}
     if suffix in IMAGE_SUFFIXES:
-        text = _ocr_image(data, suffix)
-        return {"kind": "image", "text": text, "steps": ["ocr:handwritten"]}
+        try:
+            text, step = _ocr_image(data, suffix, prefer)
+        except Exception:
+            return {"kind": "image", "text": "", "steps": ["ocr:failed"]}
+        return {"kind": "image", "text": text, "steps": [step]}
     raise ValueError("Нужен PDF, PPTX, DOCX, TXT или изображение JPEG, PNG, WEBP, GIF, BMP, TIFF")
 
 
@@ -80,7 +83,7 @@ def _pptx(data: bytes) -> dict[str, object]:
     return {"kind": "pptx", "text": "\n\n".join(parts), "steps": ["pptx"]}
 
 
-def _pdf(data: bytes) -> dict[str, object]:
+def _pdf(data: bytes, prefer: str = "yandex") -> dict[str, object]:
     reader = PdfReader(BytesIO(data))
     pages: list[str] = []
     images: list[bytes] = []
@@ -100,17 +103,63 @@ def _pdf(data: bytes) -> dict[str, object]:
     chunks = pages
     if images and len("\n".join(pages)) < 40:
         for blob in images:
-            chunks.append(_ocr_image(blob, ".jpg"))
-        steps.append("ocr:handwritten")
+            try:
+                recognized, step = _ocr_image(blob, ".jpg", prefer)
+            except Exception:
+                steps.append("ocr:failed")
+                continue
+            chunks.append(recognized)
+            if step not in steps:
+                steps.append(step)
     text = "\n\n".join(part for part in chunks if part.strip())
     if not text:
-        raise ValueError("В PDF нет текстового слоя и распознаваемых изображений")
+        return {"kind": "pdf", "text": "", "steps": [*steps, "ocr:failed"]}
     return {"kind": "pdf", "text": text, "steps": steps}
 
 
-def _ocr_image(data: bytes, suffix: str) -> str:
+def photo_text(data: bytes, mime: str, prefer: str = "yandex") -> str:
+    text, _step = _ocr_image(data, ".png" if mime.lower() == "png" else ".jpg", prefer)
+    return text
+
+
+def _ocr_image(data: bytes, suffix: str, prefer: str = "yandex") -> tuple[str, str]:
     mime, payload = _png_or_jpeg(data, suffix)
-    return recognize(base64.b64encode(payload).decode("ascii"), mime)
+    encoded = base64.b64encode(payload).decode("ascii")
+    order = ("vision", "yandex") if prefer == "ollama" else ("yandex", "vision")
+    last: Exception | None = None
+    for name in order:
+        try:
+            text = _vision_text(encoded, mime) if name == "vision" else recognize(encoded, mime)
+        except Exception as error:
+            last = error
+            continue
+        if text.strip():
+            step = "ocr:vision" if name == "vision" else "ocr:handwritten"
+            return text.strip(), step
+    raise RuntimeError(str(last) if last else "Фото не прочиталось")
+
+
+def _vision_text(encoded: str, mime: str) -> str:
+    from nodes import recognize as vision
+
+    body = vision(encoded, mime, "Перепиши текст с изображения дословно, включая ошибки ученика.")
+    chunks: list[str] = []
+    direct = body.get("text")
+    if isinstance(direct, str):
+        chunks.append(direct)
+    tasks = body.get("tasks")
+    if isinstance(tasks, list):
+        for task in tasks:
+            if not isinstance(task, dict):
+                continue
+            for key in ("recognized_text", "text"):
+                value = task.get(key)
+                if isinstance(value, str) and value.strip():
+                    chunks.append(value.strip())
+    text = "\n".join(dict.fromkeys(part.strip() for part in chunks if part.strip()))
+    if not text:
+        raise RuntimeError("Узел зрения не прочитал текст")
+    return text
 
 
 def _png_or_jpeg(data: bytes, suffix: str) -> tuple[str, bytes]:

@@ -1,0 +1,20 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - combobox "Роль" [ref=e17] [cursor=pointer]:
+          - generic [ref=e18]: "Роль:"
+          - generic [ref=e19]: Родитель
+          - img [ref=e21]
+        - 'button "Уведомления: 2" [ref=e24] [cursor=pointer]':
+          - img [ref=e25]
+          - generic [ref=e27]: "2"
+        - button "Профиль · Ольга Соколова" [ref=e28] [cursor=pointer]: ОС
+    - status [ref=e29]: Загрузка…

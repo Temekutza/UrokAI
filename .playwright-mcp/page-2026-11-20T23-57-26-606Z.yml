@@ -1,0 +1,95 @@
+- generic:
+  - generic:
+    - generic:
+      - link:
+        - /url: "#main-content"
+        - text: Перейти к содержимому
+      - complementary:
+        - button: UrokAI
+        - navigation:
+          - button:
+            - img
+            - generic: Главная
+          - button:
+            - img
+            - generic: Посещаемость
+          - button:
+            - img
+            - generic: Оценки
+          - button:
+            - img
+            - generic: Задания
+      - main:
+        - group:
+          - generic:
+            - generic:
+              - combobox:
+                - generic: "Роль:"
+                - generic: Ученик
+                - generic:
+                  - img
+            - generic:
+              - button:
+                - img
+                - generic: "2"
+            - button: СИ
+        - generic:
+          - generic:
+            - paragraph: Пт, 20 ноября
+            - heading [level=1]: Личный кабинет ученика
+            - paragraph: Ваши оценки, посещаемость и задания
+          - generic:
+            - generic:
+              - img
+              - text: Ученик
+            - strong: Соколов Илья, 5В
+          - generic:
+            - region:
+              - generic:
+                - heading [level=2]:
+                  - img
+                  - text: Успеваемость
+                - generic:
+                  - button:
+                    - img
+                    - text: Сдать работу
+                  - generic:
+                    - combobox [expanded]:
+                      - generic: 2-я четверть
+                      - generic:
+                        - img
+              - status: За выбранную четверть оценок пока нет.
+            - region:
+              - generic:
+                - heading [level=2]:
+                  - img
+                  - text: Посещаемость
+                - generic:
+                  - combobox:
+                    - generic: Ноябрь
+                    - generic:
+                      - img
+              - generic:
+                - generic:
+                  - term: Присутствовал
+                  - definition: "0"
+                - generic:
+                  - term: Был на больничном
+                  - definition: "0"
+                - generic:
+                  - term: Пропусков
+                  - definition: "0"
+              - status: За выбранный месяц записей пока нет.
+  - listbox [ref=e93]:
+    - group [ref=e94]:
+      - option "1-я четверть" [ref=e95] [cursor=pointer]:
+        - generic [ref=e96]: 1-я четверть
+      - option "2-я четверть" [active] [selected] [ref=e97] [cursor=pointer]:
+        - generic [ref=e98]: 2-я четверть
+        - generic [ref=e99]:
+          - generic [ref=e100]: текущая
+          - img [ref=e102]
+      - option "3-я четверть" [ref=e104] [cursor=pointer]:
+        - generic [ref=e105]: 3-я четверть
+      - option "4-я четверть" [ref=e106] [cursor=pointer]:
+        - generic [ref=e107]: 4-я четверть

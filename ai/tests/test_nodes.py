@@ -1,7 +1,10 @@
 import httpx
 from fastapi.testclient import TestClient
+import pytest
 
 from main import app
+from nodes import VisionError, recognize
+from review_models import ReviewStatus
 
 client = TestClient(app)
 
@@ -16,6 +19,18 @@ def test_remote_nodes_are_not_ready_without_address(monkeypatch) -> None:
     assert body["nodes"]["grade"]["where"] == "local"
     assert body["nodes"]["vision"]["ready"] is False
     assert body["nodes"]["recommend"]["ready"] is False
+
+
+def test_vision_health_reports_configured_fallback(monkeypatch) -> None:
+    monkeypatch.delenv("VISION_BASE_URL", raising=False)
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    monkeypatch.setenv("YANDEX_API_KEY", "cloud-key")
+
+    body = client.get("/health").json()["nodes"]["vision"]
+
+    assert body["ready"] is False
+    assert body["operational"] is True
+    assert body["fallback"] == {"provider": "yandex-ocr", "configured": True}
 
 
 def test_recognize_refuses_without_5070(monkeypatch) -> None:
@@ -48,6 +63,55 @@ def test_recognize_keeps_student_error(monkeypatch) -> None:
     assert captured["url"] == "http://192.168.31.182:8787/v1/ocr"
     assert captured["authorization"] == "Bearer vision-key"
     assert captured["json"]["preserve_errors"] is True
+
+
+@pytest.mark.parametrize(
+    ("error", "expected_status"),
+    [
+        (httpx.ConnectError("connection refused"), ReviewStatus.VISION_SERVICE_UNAVAILABLE),
+        (httpx.ReadTimeout("read timeout"), ReviewStatus.VISION_TIMEOUT),
+    ],
+)
+def test_recognize_classifies_transport_failures(monkeypatch, error, expected_status) -> None:
+    monkeypatch.setenv("VISION_BASE_URL", "http://vision.example.test")
+    monkeypatch.setenv("VISION_API_KEY", "vision-key")
+    monkeypatch.setattr(httpx.Client, "post", lambda *_args, **_kwargs: (_ for _ in ()).throw(error))
+
+    with pytest.raises(VisionError) as caught:
+        recognize("abc", "jpeg", "recognize")
+
+    assert caught.value.status == expected_status
+    assert caught.value.retryable is True
+
+
+def test_recognize_classifies_missing_model(monkeypatch) -> None:
+    def fake_post(*_args, **_kwargs):
+        request = httpx.Request("POST", "http://vision.example.test/v1/ocr")
+        return httpx.Response(404, text="model not found", request=request)
+
+    monkeypatch.setenv("VISION_BASE_URL", "http://vision.example.test")
+    monkeypatch.setenv("VISION_API_KEY", "vision-key")
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+
+    with pytest.raises(VisionError) as caught:
+        recognize("abc", "jpeg", "recognize")
+
+    assert caught.value.status == ReviewStatus.MODEL_NOT_LOADED
+
+
+def test_recognize_classifies_invalid_json(monkeypatch) -> None:
+    def fake_post(*_args, **_kwargs):
+        request = httpx.Request("POST", "http://vision.example.test/v1/ocr")
+        return httpx.Response(200, content=b"not-json", request=request)
+
+    monkeypatch.setenv("VISION_BASE_URL", "http://vision.example.test")
+    monkeypatch.setenv("VISION_API_KEY", "vision-key")
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+
+    with pytest.raises(VisionError) as caught:
+        recognize("abc", "jpeg", "recognize")
+
+    assert caught.value.status == ReviewStatus.RECOGNITION_INVALID_OUTPUT
 
 
 def test_embed_calls_rag_embeddings(monkeypatch) -> None:

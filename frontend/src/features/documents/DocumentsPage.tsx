@@ -1,10 +1,54 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { cabinetFileUrl, deleteCabinetFile, listCabinetFiles, type CabinetFileItem } from '../../shared/backend';
+import { SelectField } from '../../shared/SelectField';
+import { VoiceField } from '../../shared/VoiceButton';
 import { createId } from '../../shared/createId';
 import { downloadAttachment } from '../sections/downloadAttachment';
 import { SchoolFields } from '../sections/SchoolFields';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
 import styles from '../sections/sections.module.css';
 import { documentStatuses, documentTypes, type SchoolDocument } from './types';
+
+function CabinetArchive() {
+  const [items, setItems] = useState<CabinetFileItem[]>([]);
+  const [note, setNote] = useState('');
+
+  const refresh = () => {
+    listCabinetFiles()
+      .then((next) => { setItems(next); setNote(''); })
+      .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Архив файлов сейчас недоступен.'));
+  };
+
+  useEffect(() => { refresh(); }, []);
+
+  const remove = (id: number) => {
+    deleteCabinetFile(id)
+      .then(refresh)
+      .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Файл уже удалён.'));
+  };
+
+  return (
+    <section className={styles.section__card} aria-labelledby="cabinet-files-title">
+      <header className={styles.section__heading}>
+        <h2 id="cabinet-files-title">Файлы кабинета</h2>
+        <button type="button" className={styles.section__secondary} onClick={refresh}>Обновить</button>
+      </header>
+      <p className={styles.section__meta}>Сюда попадают файлы, которые backend сохранил после проверки, сдачи и сборки презентаций.</p>
+      {note && <p className={styles.section__error} role="alert">{note}</p>}
+      {items.length === 0 && !note && <p>В архиве пока нет файлов.</p>}
+      {items.map((item) => (
+        <article key={item.id} className={styles.section__document}>
+          <h3>{item.name}</h3>
+          <p className={styles.section__meta}>{item.kind} · {item.size} Б</p>
+          <div className={styles.section__actions}>
+            <a className={styles.section__secondary} href={cabinetFileUrl(item.id)}>Скачать</a>
+            <button type="button" className={styles.section__secondary} onClick={() => remove(item.id)}>Удалить</button>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
 
 export function DocumentsPage() {
   const { documents, preferences } = useWorkspace();
@@ -47,6 +91,7 @@ export function DocumentsPage() {
   };
 
   return (
+    <>
     <section className={styles.section__card} aria-labelledby="documents-title">
       <header className={styles.section__heading}>
         <h2 id="documents-title">Документы учителя</h2>
@@ -55,18 +100,15 @@ export function DocumentsPage() {
       <p className={styles.section__meta} role="status">{message}</p>
       {editing ? <form key={previous?.id ?? 'new'} className={styles.section__form} onSubmit={save}>
         <label className={styles.section__field}>Название
-          <input className={styles.section__input} name="title" defaultValue={previous?.title} maxLength={100} required />
+          <VoiceField><input className={styles.section__input} name="title" defaultValue={previous?.title} maxLength={100} required /></VoiceField>
         </label>
-        <label className={styles.section__field}>Вид документа
-          <select className={styles.section__input} name="type" defaultValue={previous?.type}>
-            {documentTypes.map((type) => <option key={type}>{type}</option>)}
-          </select>
-        </label>
+        <SelectField name="type" label="Вид документа" defaultValue={previous?.type ?? documentTypes[0]}
+          options={documentTypes.map((type) => ({ value: type, label: type }))} />
         <div className={styles.section__school}>
           <SchoolFields className={className} subject={subject} onClass={setClassName} onSubject={setSubject} />
         </div>
         <label className={styles.section__field}>Текст документа
-          <textarea className={styles.section__input} name="text" defaultValue={previous?.text} rows={5} maxLength={12000} />
+          <VoiceField><textarea className={styles.section__input} name="text" defaultValue={previous?.text} rows={5} maxLength={12000} /></VoiceField>
         </label>
         <label className={styles.section__field}>Вложение{previous?.file && ` · ${previous.file.name}`}
           <input className={styles.section__input} name="file" type="file" />
@@ -96,5 +138,7 @@ export function DocumentsPage() {
         ))}
       </div>}
     </section>
+    <CabinetArchive />
+    </>
   );
 }

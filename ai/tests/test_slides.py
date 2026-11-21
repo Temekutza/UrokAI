@@ -1,4 +1,5 @@
 from io import BytesIO
+from urllib.parse import unquote
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -8,7 +9,7 @@ from pptx.util import Inches
 
 from documents import read_document
 from main import app
-from slides import DeckSlide, build_presentation, parse_deck, refresh_copy, render_deck
+from slides import DeckSlide, build_presentation, drop_picture_claim, parse_deck, refresh_copy, render_deck
 
 client = TestClient(app)
 
@@ -54,6 +55,7 @@ def test_restyle_keeps_source_text_and_picture() -> None:
         if shape.shape_type == MSO_SHAPE_TYPE.PICTURE
     ]
     assert "Царском Селе" in text
+    assert "изображения из исходных файлов" in text
     assert pictures
 
 
@@ -69,6 +71,23 @@ def test_short_model_answer_keeps_original(monkeypatch) -> None:
         [DeckSlide("Лицей", original)],
     )
     assert original in slides[0].body
+
+
+def test_compose_from_slides_without_files() -> None:
+    slides = '{"title":"Дроби","slides":[{"title":"Части целого","body":"Дробь 3/8 показывает три части из восьми."}]}'
+    response = client.post("/v1/compose", data={"prompt": "Дроби", "provider": "local", "slides": slides})
+    assert response.status_code == 200
+    assert response.content.startswith(b"PK")
+    presentation = Presentation(BytesIO(response.content))
+    text = "\n".join(
+        shape.text_frame.text
+        for built in presentation.slides
+        for shape in built.shapes
+        if getattr(shape, "has_text_frame", False)
+    )
+    assert "3/8" in text
+    assert "Текст урока" in text
+    assert "изображен" not in text.lower()
 
 
 def test_compose_returns_pptx(monkeypatch) -> None:
@@ -88,3 +107,39 @@ def test_compose_returns_pptx(monkeypatch) -> None:
     assert response.content.startswith(b"PK")
     presentation = Presentation(BytesIO(response.content))
     assert len(presentation.slides) == 2
+
+
+def _deck_text(payload: bytes) -> str:
+    presentation = Presentation(BytesIO(payload))
+    return "\n".join(
+        shape.text_frame.text
+        for built in presentation.slides
+        for shape in built.shapes
+        if getattr(shape, "has_text_frame", False)
+    )
+
+
+def test_picture_claim_is_removed_from_generated_title() -> None:
+    assert drop_picture_claim("Презентация с картинками") == "Презентация"
+    assert drop_picture_claim("Презентация «Дроби с картинками»") == "Презентация «Дроби»"
+    assert drop_picture_claim("Картины передвижников") == "Картины передвижников"
+    slides = '{"title":"Презентация с картинками","slides":[{"title":"Вулкан","body":"Вулкан — это гора, из которой выходит магма."}]}'
+    response = client.post("/v1/compose", data={"prompt": "с картинками", "provider": "local", "slides": slides})
+    assert response.status_code == 200
+    filename = unquote(response.headers["content-disposition"])
+    assert "картинк" not in filename.lower()
+    text = _deck_text(response.content)
+    assert "Вулкан" in text
+    assert "Текст урока" in text
+    assert "изображен" not in text.lower()
+
+
+def test_text_file_cover_does_not_promise_pictures() -> None:
+    payload, _title = build_presentation(
+        "local",
+        "",
+        [("tema.txt", "Дроби\nДробь 3/8 показывает часть целого.".encode())],
+    )
+    text = _deck_text(payload)
+    assert "Текст из исходных файлов" in text
+    assert "изображен" not in text.lower()

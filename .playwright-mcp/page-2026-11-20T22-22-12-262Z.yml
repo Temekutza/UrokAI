@@ -1,0 +1,61 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e178]:
+    - button "UrokAI" [ref=e179] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e183]:
+      - button "Главная" [ref=e184] [cursor=pointer]:
+        - img [ref=e185]
+        - generic [ref=e187]: Главная
+      - button "Посещаемость" [ref=e188] [cursor=pointer]:
+        - img [ref=e189]
+        - generic [ref=e191]: Посещаемость
+      - button "Оценки" [ref=e192] [cursor=pointer]:
+        - img [ref=e193]
+        - generic [ref=e195]: Оценки
+      - button "Задания" [ref=e196] [cursor=pointer]:
+        - img [ref=e197]
+        - generic [ref=e199]: Задания
+    - navigation "Настройки" [ref=e200]:
+      - button "Настройки" [ref=e201] [cursor=pointer]:
+        - img [ref=e202]
+        - generic [ref=e204]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - 'button "Уведомления: 2" [ref=e133] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e57]: "2"
+        - button "Профиль · Соколов Илья" [ref=e205] [cursor=pointer]: СИ
+    - generic [ref=e206]:
+      - generic [ref=e207]:
+        - paragraph [ref=e208]: Пт, 20 ноября
+        - heading "Задания" [level=1] [ref=e249]
+        - paragraph [ref=e210]: Откройте задание, чтобы узнать подробности или сдать работу
+      - group "Фильтры заданий" [ref=e251]:
+        - generic [ref=e252]:
+          - generic [ref=e253]: Предмет
+          - generic [ref=e254]:
+            - combobox "Предмет" [ref=e255] [cursor=pointer]:
+              - option "Все предметы" [selected]
+            - img
+        - generic [ref=e256]:
+          - generic [ref=e257]: Преподаватель
+          - generic [ref=e258]:
+            - combobox "Преподаватель" [ref=e259] [cursor=pointer]:
+              - option "Все преподаватели" [selected]
+            - img
+        - generic [ref=e260]:
+          - generic [ref=e261]: Статус
+          - generic [ref=e262]:
+            - combobox "Статус" [ref=e263] [cursor=pointer]:
+              - option "Все статусы" [selected]
+              - option "Не начато"
+              - option "Сдано"
+              - option "На проверке"
+              - option "Проверено"
+              - option "Требует доработки"
+              - option "Просрочено"
+            - img
+      - status [ref=e264]:
+        - paragraph [ref=e265]: У вас пока нет заданий.

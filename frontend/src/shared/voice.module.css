@@ -1,0 +1,50 @@
+.wrap {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.wrap > input,
+.wrap > textarea {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.wrap > .mic {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #d9d7e6;
+  border-radius: 9px;
+  background: #fff;
+  color: #241f38;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.wrap > .mic:hover { background: #e7f3f1; color: #241f38; }
+
+.wrap > .mic[aria-pressed="true"],
+.wrap > .mic[aria-pressed="true"]:hover {
+  border-color: #277e74;
+  background: #277e74;
+  color: #fff;
+}
+
+.status {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(100% + 2px);
+  color: #97354a;
+  font-size: 12px;
+}

@@ -4,12 +4,11 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 22px;
-  min-height: 113px;
-  padding: 20px var(--shell-header-clearance) 24px 15px;
+  padding: 24px 0 12px;
 }
 
 .header_home {
-  min-height: 142px;
+  padding-bottom: 8px;
 }
 
 .header__copy {
@@ -39,13 +38,8 @@
 }
 
 @media (max-width: 1450px) {
-  .header_home {
-    min-height: 126px;
-  }
-
   .header__title {
     margin-top: 7px;
     font-size: 34px;
   }
-
 }

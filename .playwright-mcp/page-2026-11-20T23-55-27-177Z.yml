@@ -1,0 +1,91 @@
+- generic:
+  - generic:
+    - generic:
+      - link:
+        - /url: "#main-content"
+        - text: Перейти к содержимому
+      - complementary:
+        - button: UrokAI
+        - navigation:
+          - button:
+            - img
+            - generic: Главная
+          - button:
+            - img
+            - generic: Посещаемость
+          - button:
+            - img
+            - generic: Оценки
+      - main:
+        - group:
+          - generic:
+            - generic:
+              - combobox:
+                - generic: "Роль:"
+                - generic: Родитель
+                - generic:
+                  - img
+            - generic:
+              - button:
+                - img
+                - generic: "2"
+            - button: ОС
+        - generic:
+          - generic:
+            - paragraph: Пт, 20 ноября
+            - heading [level=1]: Личный кабинет родителя
+            - paragraph: Успеваемость и посещаемость вашего ребёнка
+          - generic:
+            - generic:
+              - img
+              - text: Мой ребёнок
+            - generic:
+              - combobox:
+                - generic: Соколов Илья, 5В
+                - generic:
+                  - img
+          - generic:
+            - region:
+              - generic:
+                - heading [level=2]:
+                  - img
+                  - text: Успеваемость
+                - generic:
+                  - generic:
+                    - combobox:
+                      - generic: 2-я четверть
+                      - generic:
+                        - img
+              - status: За выбранную четверть оценок пока нет.
+            - region:
+              - generic:
+                - heading [level=2]:
+                  - img
+                  - text: Посещаемость
+                - generic:
+                  - combobox [expanded]:
+                    - generic: Ноябрь
+                    - generic:
+                      - img
+              - generic:
+                - generic:
+                  - term: Присутствовал
+                  - definition: "0"
+                - generic:
+                  - term: Был на больничном
+                  - definition: "0"
+                - generic:
+                  - term: Пропусков
+                  - definition: "0"
+              - status: За выбранный месяц записей пока нет.
+  - listbox [ref=e169]:
+    - group [ref=e170]:
+      - option "Сентябрь" [ref=e171] [cursor=pointer]:
+        - generic [ref=e172]: Сентябрь
+      - option "Октябрь" [ref=e173] [cursor=pointer]:
+        - generic [ref=e174]: Октябрь
+      - option "Ноябрь" [active] [selected] [ref=e175] [cursor=pointer]:
+        - generic [ref=e176]: Ноябрь
+        - generic [ref=e177]:
+          - generic [ref=e178]: текущий
+          - img [ref=e180]

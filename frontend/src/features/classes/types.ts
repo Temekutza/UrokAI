@@ -6,8 +6,6 @@ export interface ClassStudent {
   progress: number;
   pending: number;
   completed: number;
-  present: number;
-  lessons: number;
   lastActivity: string | null;
   joinedAt: number;
   archived: boolean;
@@ -26,6 +24,6 @@ export interface ClassAssignment {
 }
 
 export type StudentFilter = 'active' | 'review' | 'inactive' | 'archived';
-export type StudentSort = 'activity' | 'progress' | 'name' | 'newest';
+export type StudentSort = 'name' | 'progress' | 'activity';
 export type StudentName = Pick<ClassStudent, 'firstName' | 'lastName'>;
-export type StudentDetails = StudentName & Pick<ClassStudent, 'present' | 'lessons'>;
+export type StudentDetails = StudentName;

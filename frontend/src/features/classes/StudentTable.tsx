@@ -1,4 +1,5 @@
 import { memo, useCallback, type ChangeEvent } from 'react';
+import { SelectField } from '../../shared/SelectField';
 import { OutlineIcon } from '../../shared/OutlineIcon';
 import { formatActivity, studentName } from './studentData';
 import { StudentAvatar } from './StudentAvatar';
@@ -11,12 +12,10 @@ interface RowProps {
   student: ClassStudent;
   position: number;
   onOpen: (id: string) => void;
-  onMenu: (id: string) => void;
 }
 
-const StudentRow = memo(function StudentRow({ student, position, onOpen, onMenu }: RowProps) {
+const StudentRow = memo(function StudentRow({ student, position, onOpen }: RowProps) {
   const open = useCallback(() => onOpen(student.id), [onOpen, student.id]);
-  const menu = useCallback(() => onMenu(student.id), [onMenu, student.id]);
   const fullName = studentName(student);
   return (
     <tr>
@@ -30,16 +29,15 @@ const StudentRow = memo(function StudentRow({ student, position, onOpen, onMenu 
       </th>
       <td>
         <div className={styles.roster__progress}>
+          <span className={styles.roster__mobileLabel}>Прогресс</span>
           <progress max={100} value={student.progress} aria-hidden="true" /><span>{student.progress}%</span>
         </div>
       </td>
-      <td><span className={styles.roster__metric}><OutlineIcon name="file" size={18} />{student.pending}</span></td>
-      <td><span className={styles.roster__metric}><OutlineIcon name="tick" size={18} />{student.completed}</span></td>
+      <td><span className={styles.roster__metric}><span className={styles.roster__mobileLabel}>На проверке</span><OutlineIcon name="file" size={18} />{student.pending}</span></td>
+      <td><span className={styles.roster__metric}><span className={styles.roster__mobileLabel}>Выполнено</span><OutlineIcon name="tick" size={18} />{student.completed}</span></td>
       <td className={styles.roster__activity}>
+        <span className={styles.roster__mobileLabel}>Активность</span>
         {student.lastActivity ? <time dateTime={student.lastActivity}>{formatActivity(student.lastActivity)}</time> : 'Пока нет'}
-      </td>
-      <td className={styles.roster__actions}>
-        <button type="button" aria-label={`Действия для ${fullName}`} onClick={menu}><span aria-hidden="true" /></button>
       </td>
     </tr>
   );
@@ -52,10 +50,9 @@ const filters = [
   { value: 'archived', label: 'В архиве' },
 ] as const;
 const sorters = [
-  { value: 'activity', label: 'По активности' },
-  { value: 'progress', label: 'По прогрессу' },
   { value: 'name', label: 'По фамилии' },
-  { value: 'newest', label: 'Сначала новые' },
+  { value: 'progress', label: 'По прогрессу' },
+  { value: 'activity', label: 'По активности' },
 ] as const;
 
 interface Props {
@@ -71,25 +68,23 @@ interface Props {
   onPage: (page: number) => void;
   onProgress: () => void;
   onOpen: (id: string) => void;
-  onMenu: (id: string) => void;
-  onAdd: () => void;
   onReset: () => void;
 }
 
 export const StudentTable = memo(function StudentTable({
-  students, hasStudents, query, filter, sort, page, onQuery, onFilter, onSort, onPage, onProgress, onOpen, onMenu, onAdd, onReset,
+  students, hasStudents, query, filter, sort, page, onQuery, onFilter, onSort, onPage, onProgress, onOpen, onReset,
 }: Props) {
   const start = page * rosterPageSize;
   const end = Math.min(start + rosterPageSize, students.length);
   const next = useCallback(() => onPage(page + 1), [onPage, page]);
   const previous = useCallback(() => onPage(page - 1), [onPage, page]);
   const search = useCallback((event: ChangeEvent<HTMLInputElement>) => onQuery(event.currentTarget.value), [onQuery]);
-  const changeFilter = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    const value = filters.find((item) => item.value === event.currentTarget.value)?.value;
+  const changeFilter = useCallback((next: string) => {
+    const value = filters.find((item) => item.value === next)?.value;
     if (value) onFilter(value);
   }, [onFilter]);
-  const changeSort = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    const value = sorters.find((item) => item.value === event.currentTarget.value)?.value;
+  const changeSort = useCallback((next: string) => {
+    const value = sorters.find((item) => item.value === next)?.value;
     if (value) onSort(value);
   }, [onSort]);
 
@@ -99,21 +94,18 @@ export const StudentTable = memo(function StudentTable({
         <h2 id="student-roster">Список учеников</h2>
         <div className={styles.roster__toolbar}>
           <div className={styles.roster__search}>
-            <OutlineIcon name="search" size={22} /><input type="search" aria-label="Поиск по ученикам" placeholder="Поиск по ученикам"
+            <OutlineIcon name="search" size={22} />
+            <input type="search" aria-label="Поиск по ученикам" placeholder="Поиск по ученикам"
               value={query} onChange={search} />
           </div>
-          <label className={styles.roster__select}>
-            <select id="student-filter" aria-label="Фильтр учеников" value={filter} onChange={changeFilter}>
-              {filters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <OutlineIcon name="down" size={17} />
-          </label>
-          <label className={styles.roster__select}>
-            <select aria-label="Сортировка учеников" value={sort} onChange={changeSort}>
-              {sorters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <OutlineIcon name="down" size={17} />
-          </label>
+          <div className={styles.roster__select}>
+            <SelectField id="student-filter" hideLabel label="Фильтр учеников" size="sm" value={filter} onChange={changeFilter}
+              options={filters.map(({ value, label }) => ({ value, label }))} />
+          </div>
+          <div className={styles.roster__select}>
+            <SelectField hideLabel label="Сортировка учеников" size="sm" value={sort} onChange={changeSort}
+              options={sorters.map(({ value, label }) => ({ value, label }))} />
+          </div>
         </div>
       </header>
       {students.length ? (
@@ -121,17 +113,16 @@ export const StudentTable = memo(function StudentTable({
           <table className={styles.roster__table} aria-labelledby="student-roster">
             <colgroup><col className={styles.roster__colNumber} /><col className={styles.roster__colName} />
               <col className={styles.roster__colProgress} /><col className={styles.roster__colMetric} />
-              <col className={styles.roster__colMetric} /><col /><col className={styles.roster__colActions} /></colgroup>
+              <col className={styles.roster__colMetric} /><col /></colgroup>
             <thead><tr><th scope="col">#</th><th scope="col">Ученик</th>
               <th scope="col" aria-sort={sort === 'progress' ? 'descending' : undefined}>
                 <span className={styles.roster__progressTitle}>Прогресс <button type="button" onClick={onProgress} aria-label="Как считается прогресс">
                   <OutlineIcon name="info" size={15} /></button></span>
               </th>
               <th scope="col">На проверке</th><th scope="col">Выполнено</th>
-              <th scope="col" aria-sort={sort === 'activity' ? 'descending' : undefined}>Последняя активность</th>
-              <th scope="col" aria-label="Действия" /></tr></thead>
+              <th scope="col" aria-sort={sort === 'activity' ? 'descending' : undefined}>Последняя активность</th></tr></thead>
             <tbody>{students.slice(start, end).map((student, index) => <StudentRow key={student.id}
-              student={student} position={start + index + 1} onOpen={onOpen} onMenu={onMenu} />)}</tbody>
+              student={student} position={start + index + 1} onOpen={onOpen} />)}</tbody>
           </table>
           {students.length > rosterPageSize && <footer className={styles.roster__pagination}>
             <span role="status" aria-atomic="true">{start + 1}–{end} из {students.length}</span>
@@ -145,7 +136,7 @@ export const StudentTable = memo(function StudentTable({
         <div className={styles.roster__empty}>
           <p role="status">{!hasStudents ? 'В этом классе пока нет учеников.' : filter === 'archived' && !query.trim()
             ? 'В архиве пока никого нет.' : 'Ученики не найдены.'}</p>
-          <button type="button" onClick={hasStudents ? onReset : onAdd}>{hasStudents ? 'Сбросить фильтры' : 'Добавить ученика'}</button>
+          {hasStudents && <button type="button" onClick={onReset}>Сбросить фильтры</button>}
         </div>
       )}
     </section>

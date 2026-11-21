@@ -1,3 +1,4 @@
+import httpx
 from fastapi.testclient import TestClient
 
 from main import app
@@ -35,6 +36,66 @@ def test_yandex_choice_uses_cloud_chain(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()["provider"] == "yandex"
     assert response.json()["steps"] == ["deepseek-v4.1-flash"]
+
+
+def test_local_failure_switches_to_cloud(monkeypatch) -> None:
+    def broken(*_args, **_kwargs):
+        raise httpx.ConnectError("down")
+
+    def cloud(prompt: str, context: str | None = None, **_kwargs) -> dict[str, object]:
+        assert prompt == "Объясни дроби"
+        return {"title": "Из облака", "items": ["готово"], "provider": "yandex"}
+
+    monkeypatch.setattr("main.ollama_assist", broken)
+    monkeypatch.setattr("main.yandex_assist", cloud)
+    response = client.post("/v1/assist", json={"prompt": "Объясни дроби", "provider": "ollama"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "yandex"
+    assert "облачн" in body["notice"]
+
+
+def test_cloud_failure_switches_to_local_model(monkeypatch) -> None:
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("нет ключа")
+
+    def local_model(prompt: str, context: str | None = None) -> dict[str, object]:
+        return {"title": "Из локальной", "items": ["готово"], "provider": "ollama"}
+
+    monkeypatch.setattr("main.yandex_assist", broken)
+    monkeypatch.setattr("main.ollama_assist", local_model)
+    response = client.post("/v1/assist", json={"prompt": "Объясни дроби", "provider": "yandex"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "ollama"
+    assert "локальн" in body["notice"]
+
+
+def test_both_models_still_answer(monkeypatch) -> None:
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr("main.yandex_assist", broken)
+    monkeypatch.setattr("main.ollama_assist", broken)
+    response = client.post("/v1/assist", json={"prompt": "Создай вопросы по теме «Дроби»", "provider": "ollama"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "local"
+    assert body["items"]
+    assert "черновик" in body["notice"].lower()
+
+
+def test_chosen_local_draft_does_not_call_models(monkeypatch) -> None:
+    def broken(*_args, **_kwargs):
+        raise AssertionError("модель не должна вызываться")
+
+    monkeypatch.setattr("main.yandex_assist", broken)
+    monkeypatch.setattr("main.ollama_assist", broken)
+    response = client.post("/v1/assist", json={"prompt": "Создай вопросы по теме «Дроби»", "provider": "local"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "local"
+    assert "notice" not in body
 
 
 def test_rejects_empty_prompt() -> None:

@@ -1,0 +1,99 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e10]:
+      - button "Главная" [ref=e11] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e14]: Главная
+      - button "Материалы" [ref=e15] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: Материалы
+      - button "Задания" [ref=e19] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e22]: Задания
+      - button "Проверка. Работ в очереди — 1" [ref=e55] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Проверка
+        - generic [ref=e27]: "1"
+      - button "Классы" [ref=e28] [cursor=pointer]:
+        - img [ref=e29]
+        - generic [ref=e31]: Классы
+    - navigation "Настройки" [ref=e32]:
+      - button "Настройки" [ref=e33] [cursor=pointer]:
+        - img [ref=e34]
+        - generic [ref=e36]: Настройки
+  - main [ref=e37]:
+    - group "Действия кабинета" [ref=e38]:
+      - generic [ref=e39]:
+        - button "Поиск" [ref=e40] [cursor=pointer]:
+          - img [ref=e41]
+        - 'button "Уведомления: 1" [ref=e56] [cursor=pointer]':
+          - img [ref=e45]
+          - generic [ref=e57]: "1"
+        - button "Профиль · Анна Соколова" [ref=e47] [cursor=pointer]: АС
+        - button "Выйти" [ref=e48] [cursor=pointer]:
+          - img [ref=e49]
+    - heading "Настройки" [level=1] [ref=e53]
+    - generic [ref=e58]:
+      - heading "Профиль и уведомления" [level=2] [ref=e60]
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - text: Имя профиля
+          - generic [ref=e63]:
+            - textbox "Имя профиля Голосовой ввод" [ref=e64]: Анна
+            - button "Голосовой ввод" [ref=e65] [cursor=pointer]:
+              - img [ref=e66]
+        - generic [ref=e68]:
+          - checkbox "Показывать уведомления о работах" [checked] [ref=e69]
+          - text: Показывать уведомления о работах
+        - generic [ref=e70]:
+          - checkbox "Запоминать последний запрос к помощнику" [checked] [ref=e71]
+          - text: Запоминать последний запрос к помощнику
+        - group "Предметы учителя" [ref=e72]:
+          - generic [ref=e73]: Предметы учителя
+          - generic [ref=e74]:
+            - checkbox "Русский язык" [checked] [ref=e75]
+            - text: Русский язык
+          - generic [ref=e76]:
+            - checkbox "Математика" [checked] [ref=e77]
+            - text: Математика
+          - generic [ref=e78]:
+            - checkbox "Литературное чтение" [checked] [ref=e79]
+            - text: Литературное чтение
+          - generic [ref=e80]:
+            - checkbox "Окружающий мир" [checked] [ref=e81]
+            - text: Окружающий мир
+          - generic [ref=e82]:
+            - checkbox "Английский язык" [checked] [ref=e83]
+            - text: Английский язык
+          - generic [ref=e84]:
+            - checkbox "История" [checked] [ref=e85]
+            - text: История
+          - generic [ref=e86]:
+            - checkbox "География" [checked] [ref=e87]
+            - text: География
+          - generic [ref=e88]:
+            - checkbox "Биология" [checked] [ref=e89]
+            - text: Биология
+          - generic [ref=e90]:
+            - checkbox "Физика" [checked] [ref=e91]
+            - text: Физика
+          - generic [ref=e92]:
+            - checkbox "ИЗО" [checked] [ref=e93]
+            - text: ИЗО
+        - generic [ref=e94]:
+          - button "Сохранить" [ref=e95] [cursor=pointer]
+          - status
+      - region "Метрики проверки для ИИ" [ref=e96]:
+        - heading "Метрики проверки для ИИ" [level=3] [ref=e97]
+        - generic [ref=e98]:
+          - generic [ref=e99]:
+            - term [ref=e100]: Работ за сессию
+            - definition [ref=e101]: "0"
+          - generic [ref=e102]:
+            - term [ref=e103]: Решений по критериям
+            - definition [ref=e104]: "0"
+        - paragraph [ref=e105]: Чтобы собрать данные, отметьте критерии и подтвердите проверку. В JSON входят оценки и решения по критериям без имён, ответов и сканов.
+        - button "Выгрузить метрики" [disabled] [ref=e106]

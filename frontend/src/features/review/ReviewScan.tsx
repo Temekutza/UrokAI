@@ -1,4 +1,7 @@
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { downloadAttachment } from '../sections/downloadAttachment';
+import { formatFileSize } from '../cabinets/assignments/submissionConfig';
+import { SelectField } from '../../shared/SelectField';
 import { OutlineIcon } from '../../shared/OutlineIcon';
 import { ReviewSwitch } from './ReviewSwitch';
 import { ScanPreview } from './ScanPreview';
@@ -19,6 +22,10 @@ interface Props {
 
 export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnotations, viewport, onShowAnnotations, onSelect }: Props) {
   const [zoom, setZoom] = useState<ZoomLevel>(100);
+  const [page, setPage] = useState(0);
+  const pages = work.pages?.length ? work.pages : work.scanUrl ? [{ url: work.scanUrl, kind: work.scanKind ?? 'image', name: work.title }] : [];
+  const current = pages[Math.min(page, Math.max(pages.length - 1, 0))];
+  const pageAnnotations = work.annotations.filter(({ pageId }) => !pageId || pageId === `page-${page + 1}`);
   const zoomIndex = zoomLevels.indexOf(zoom);
   const pendingCenter = useRef<{ x: number; y: number } | null>(null);
   const id = work.id;
@@ -34,12 +41,13 @@ export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnot
   }, [viewport, zoom]);
   const decrease = useCallback(() => changeZoom(zoomLevels[zoomIndex - 1] ?? zoom), [changeZoom, zoom, zoomIndex]);
   const increase = useCallback(() => changeZoom(zoomLevels[zoomIndex + 1] ?? zoom), [changeZoom, zoom, zoomIndex]);
-  const chooseZoom = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    const value = zoomLevels.find((item) => String(item) === event.currentTarget.value);
+  const chooseZoom = useCallback((next: string) => {
+    const value = zoomLevels.find((item) => String(item) === next);
     if (value !== undefined) changeZoom(value);
   }, [changeZoom]);
 
   useLayoutEffect(() => {
+    setPage(0);
     viewport.current?.scrollTo({ top: 0, left: 0 });
   }, [id, viewport]);
   useLayoutEffect(() => {
@@ -74,18 +82,14 @@ export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnot
         <div className={styles.scan__tools}>
           {work.scanUrl && <>
             <div className={styles.scan__pages} role="group" aria-label="Страницы скана">
-              <button type="button" disabled aria-label="Предыдущая страница"><OutlineIcon name="chevronLeft" size={17} /></button>
-              <span>1 из 1</span>
-              <button type="button" disabled aria-label="Следующая страница"><OutlineIcon name="chevron" size={17} /></button>
+              <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page <= 0} aria-label="Предыдущая страница"><OutlineIcon name="chevronLeft" size={17} /></button>
+              <span>{Math.min(page + 1, pages.length)} из {pages.length}</span>
+              <button type="button" onClick={() => setPage((value) => Math.min(pages.length - 1, value + 1))} disabled={page >= pages.length - 1} aria-label="Следующая страница"><OutlineIcon name="chevron" size={17} /></button>
             </div>
             <div className={styles.scan__zoom} role="group" aria-label="Масштаб скана">
               <button type="button" onClick={decrease} disabled={zoomIndex === 0} aria-label="Уменьшить масштаб"><OutlineIcon name="zoomOut" size={20} /></button>
-              <label className={styles.scan__zoomSelect}>
-                <select value={zoom} onChange={chooseZoom} aria-label="Масштаб скана">
-                  {zoomLevels.map((level) => <option key={level} value={level}>{level}%</option>)}
-                </select>
-                <OutlineIcon name="down" size={14} />
-              </label>
+              <SelectField hideLabel label="Масштаб скана" variant="ghost" size="sm" value={String(zoom)} onChange={chooseZoom}
+                options={zoomLevels.map((level) => ({ value: String(level), label: level + '%' }))} />
               <button type="button" onClick={increase} disabled={zoomIndex === zoomLevels.length - 1} aria-label="Увеличить масштаб"><OutlineIcon name="zoomIn" size={20} /></button>
             </div>
           </>}
@@ -95,9 +99,16 @@ export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnot
         </div>
       </header>
       <div ref={viewport} className={styles.scan__viewport} data-zoomed={zoom > 100 || undefined} tabIndex={0} aria-label={work.scanUrl ? "Область скана" : "Текст работы"}>
-        {work.scanUrl && <ScanPreview key={work.id} src={work.scanUrl} zoom={zoom} annotations={work.annotations}
+        {current && <ScanPreview key={`${work.id}-${current.url}`} src={current.url} kind={current.kind} zoom={zoom} annotations={current.kind === 'image' ? pageAnnotations : []}
           showAnnotations={showAnnotations} selectedId={selectedId} onSelect={onSelect} />}
-        {work.answer && <p className={styles.scan__answer}>{work.answer}</p>}
+        {work.answer && <p className={styles.scan__answer}>{work.submissionId && <strong>Комментарий ученика: </strong>}{work.answer}</p>}
+        {!!work.attachments?.length && <ul className={styles.scan__files} aria-label="Файлы работы">
+          {work.attachments.map(({ id, name, size, file }) => <li key={id}>
+            {file ? <button type="button" onClick={() => downloadAttachment(file)}>
+              <OutlineIcon name="download" size={17} /> {name} <small>{formatFileSize(size)}</small>
+            </button> : <span>{name} <small>{formatFileSize(size)}</small></span>}
+          </li>)}
+        </ul>}
       </div>
     </section>
   );

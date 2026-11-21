@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { VoiceField } from '../../shared/VoiceButton';
 import { validStudentName, cleanStudentName } from './studentData';
 import type { StudentName } from './types';
 import styles from './ClassPage.module.css';
@@ -26,8 +27,10 @@ export function ImportStudentsForm({ onSave }: { onSave: (names: StudentName[]) 
   return (
     <form className={styles.dialog__form} onSubmit={submit}>
       <label>Список учеников
-        <textarea name="roster" data-start rows={7} maxLength={14000} required aria-describedby="roster-format"
-          placeholder={'Анна;Иванова\nАртём;Смирнов'} />
+        <VoiceField>
+          <textarea name="roster" data-start rows={7} maxLength={14000} required aria-describedby="roster-format"
+            placeholder={'Анна;Иванова\nАртём;Смирнов'} />
+        </VoiceField>
       </label>
       <p id="roster-format">Один ученик на строку. Разделите имя и фамилию точкой с запятой или вставьте две колонки из таблицы.</p>
       {error && <p role="alert">{error}</p>}

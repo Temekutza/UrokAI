@@ -19,6 +19,7 @@ class AssistRequest(BaseModel):
     criterion: str | None = Field(default=None, max_length=8000)
     examples: list[str] | None = Field(default=None, max_length=20)
     exercises: list[str] | None = Field(default=None, max_length=20)
+    tool: Literal["lesson", "test", "worksheet", "presentation"] | None = None
 
     @field_validator("prompt")
     @classmethod
@@ -41,6 +42,7 @@ def assistant(body: AssistRequest) -> dict[str, object]:
             criterion=body.criterion,
             examples=body.examples,
             exercises=body.exercises,
+            tool=body.tool,
         )
     except httpx.HTTPStatusError as error:
         detail = "AI недоступен"

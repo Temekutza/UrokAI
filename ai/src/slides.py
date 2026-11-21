@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -13,6 +14,7 @@ from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 from pptx.util import Emu, Inches, Pt
 from pypdf import PdfReader
 
+from fallback import chain
 from ollama import ollama_text
 from yandex import complete_model
 
@@ -29,7 +31,8 @@ TEXT_SUFFIXES = {".txt", ".md", ".csv"}
 INSTRUCTION = (
     "Обнови устаревшие факты по заданию пользователя. "
     "Сохрани почти весь текст: абзацы, имена, даты, цитаты и примеры. "
-    "Не сжимай слайд до двух коротких тезисов и не выкидывай фото — их добавит программа. "
+    "Не сжимай слайд до двух коротких тезисов и не выкидывай фото из исходного файла — их добавит программа. "
+    "Новые картинки не обещай и не описывай: программа их не рисует. "
     "Верни только JSON без markdown: "
     '{"title":"название","slides":[{"title":"заголовок","body":"полный текст слайда"}]} . '
     "Число слайдов равно числу блоков. Пиши по-русски."
@@ -53,7 +56,7 @@ def build_presentation(mode: str, instruction: str, files: list[tuple[str, bytes
     slides = _paginate(slides)
     updated = refresh_copy(mode, instruction, slides)
     title = updated[0].title if updated else "Презентация"
-    return render_deck(title, updated), title
+    return render_deck(title, updated, from_files=True), title
 
 
 def read_slides(name: str, data: bytes) -> list[DeckSlide]:
@@ -81,16 +84,20 @@ def refresh_copy(mode: str, instruction: str, slides: list[DeckSlide]) -> list[D
         if slide.body or slide.title
     )
     user = f"Задание:\n{instruction}\n\nБлоки:\n{material}"
-    try:
-        if mode == "yandex":
-            raw = complete_model("qwen3.6-35b-a3b", INSTRUCTION, user, 4000)
-        elif mode == "ollama":
-            raw = ollama_text(INSTRUCTION, user[:1600], 900)
-        else:
-            return slides
-        _title, rewritten = parse_deck(raw)
-    except Exception:
-        return slides
+    for candidate in [item for item in chain(mode) if item != "local"]:
+        try:
+            if candidate == "yandex":
+                raw = complete_model("qwen3.6-35b-a3b", INSTRUCTION, user, 4000)
+            else:
+                raw = ollama_text(INSTRUCTION, user[:1600], 900)
+            _title, rewritten = parse_deck(raw)
+        except Exception:
+            continue
+        return _merge_slides(slides, rewritten)
+    return slides
+
+
+def _merge_slides(slides: list[DeckSlide], rewritten: list[tuple[str, str]]) -> list[DeckSlide]:
     merged: list[DeckSlide] = []
     for index, slide in enumerate(slides):
         if index >= len(rewritten):
@@ -131,13 +138,52 @@ def parse_deck(raw: str) -> tuple[str, list[tuple[str, str]]]:
     return title[:140], slides
 
 
-def render_deck(title: str, slides: list[DeckSlide] | list[tuple[str, list[str]]]) -> bytes:
+_PICTURE_CLAIM = re.compile(
+    r"(?iu)(?:^|(?<=[\s«\"'(\[]))с\s+(?:картинк\w*|изображени\w*|иллюстраци\w*|фотографи\w*)"
+)
+
+
+def drop_picture_claim(text: str) -> str:
+    cleaned = _PICTURE_CLAIM.sub("", text)
+    cleaned = re.sub(r"[«\"']\s*[»\"']", "", cleaned)
+    cleaned = re.sub(r"\s+([»\"'])", r"\1", cleaned)
+    cleaned = re.sub(r"([«\"'])\s+", r"\1", cleaned)
+    return " ".join(cleaned.split()).strip(" -—:.,")
+
+
+def slides_from_payload(raw: str) -> tuple[str, list[DeckSlide]]:
+    text = raw.strip()
+    if not text:
+        raise ValueError("В презентации нет слайдов")
+    if text.startswith("["):
+        text = '{"title":"Презентация","slides":' + text + "}"
+    title, pairs = parse_deck(text)
+    title = drop_picture_claim(title) or "Презентация"
+    deck = [DeckSlide(heading, body) for heading, body in pairs if heading or body]
+    if not deck:
+        raise ValueError("В презентации нет слайдов")
+    return title, deck
+
+
+def render_deck(
+    title: str,
+    slides: list[DeckSlide] | list[tuple[str, list[str]]],
+    *,
+    from_files: bool = False,
+) -> bytes:
     normalized = [_as_slide(slide) for slide in slides]
+    has_images = any(slide.images for slide in normalized)
+    if has_images:
+        note = "Текст и изображения из исходных файлов"
+    elif from_files:
+        note = "Текст из исходных файлов"
+    else:
+        note = "Текст урока"
     presentation = Presentation()
     presentation.slide_width = Inches(13.333)
     presentation.slide_height = Inches(7.5)
     blank = presentation.slide_layouts[6]
-    _cover(presentation, blank, title)
+    _cover(presentation, blank, title, note)
     for index, slide in enumerate(normalized, start=1):
         _content(presentation, blank, slide, index, len(normalized))
     output = BytesIO()
@@ -340,7 +386,7 @@ def _run(paragraph, text: str, size: int, color: RGBColor, bold: bool = False) -
     run.font.color.rgb = color
 
 
-def _cover(presentation: Presentation, layout, title: str) -> None:
+def _cover(presentation: Presentation, layout, title: str, cover_note: str) -> None:
     slide = presentation.slides.add_slide(layout)
     background = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(0), Emu(0), presentation.slide_width, presentation.slide_height)
     _fill(background, PAPER)
@@ -355,7 +401,7 @@ def _cover(presentation: Presentation, layout, title: str) -> None:
     _run(side.text_frame.paragraphs[0], "Материал урока", 28, INK, True)
     note = side.text_frame.add_paragraph()
     note.space_before = Pt(12)
-    _run(note, "Текст и изображения из исходных файлов", 16, MUTED)
+    _run(note, cover_note, 16, MUTED)
     mark = slide.shapes.add_textbox(Inches(6.7), Inches(6.45), Inches(4), Inches(0.4))
     _run(mark.text_frame.paragraphs[0], "UrokAI", 16, TEAL, True)
 

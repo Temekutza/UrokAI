@@ -1,0 +1,123 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - complementary [ref=e5]:
+      - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+      - navigation "Навигация" [ref=e10]:
+        - button "UrokAI" [ref=e11] [cursor=pointer]:
+          - img [ref=e12]
+          - generic [ref=e14]: UrokAI
+        - button "Материалы" [ref=e15] [cursor=pointer]:
+          - img [ref=e16]
+          - generic [ref=e18]: Материалы
+        - button "Задания" [ref=e19] [cursor=pointer]:
+          - img [ref=e20]
+          - generic [ref=e22]: Задания
+        - button "Проверка. Работ в очереди — 0" [ref=e23] [cursor=pointer]:
+          - img [ref=e24]
+          - generic [ref=e26]: Проверка
+          - generic [ref=e27]: "0"
+        - button "Классы" [ref=e28] [cursor=pointer]:
+          - img [ref=e29]
+          - generic [ref=e31]: Классы
+      - navigation "Настройки" [ref=e32]:
+        - button "Настройки" [ref=e33] [cursor=pointer]:
+          - img [ref=e34]
+          - generic [ref=e36]: Настройки
+    - main [ref=e37]:
+      - group "Действия кабинета" [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]: "Роль:"
+            - button "Роль" [ref=e42] [cursor=pointer]: Учитель
+            - img
+          - button "Уведомления" [ref=e44] [cursor=pointer]:
+            - img [ref=e45]
+          - button "Профиль · Анна Соколова" [ref=e47] [cursor=pointer]: АС
+          - button "Выйти" [ref=e48] [cursor=pointer]:
+            - img [ref=e49]
+      - region "Чем могу помочь сегодня?" [ref=e51]:
+        - paragraph [ref=e52]: Пт, 20 ноября
+        - generic [ref=e53]:
+          - img [ref=e55]
+          - heading "Чем могу помочь сегодня?" [level=1] [ref=e58]
+          - paragraph [ref=e59]:
+            - text: Создавайте материалы, задания, проверяйте работы
+            - text: и экономьте время на рутине.
+          - generic [ref=e60]:
+            - generic [ref=e61]: Запрос
+            - textbox "Запрос" [ref=e62]:
+              - /placeholder: Напишите, что нужно сделать...
+            - generic [ref=e63]:
+              - button "Загрузить материалы" [ref=e64] [cursor=pointer]:
+                - img [ref=e65]
+              - generic [ref=e67]:
+                - button "Голосовой ввод" [ref=e68] [cursor=pointer]:
+                  - img [ref=e69]
+                - button "Отправить" [ref=e71] [cursor=pointer]:
+                  - img [ref=e72]
+          - group "Быстрые запросы" [ref=e74]:
+            - button "Подготовить урок" [ref=e75] [cursor=pointer]:
+              - img [ref=e76]
+              - text: Подготовить урок
+            - button "Создать тест" [ref=e78] [cursor=pointer]:
+              - img [ref=e79]
+              - text: Создать тест
+            - button "Рабочий лист" [ref=e81] [cursor=pointer]:
+              - img [ref=e82]
+              - text: Рабочий лист
+            - button "Презентация" [ref=e84] [cursor=pointer]:
+              - img [ref=e85]
+              - text: Презентация
+            - button "Другое" [ref=e87] [cursor=pointer]:
+              - img [ref=e88]
+              - text: Другое
+  - dialog "Загрузить материалы" [ref=e90]:
+    - generic [ref=e91]:
+      - banner [ref=e92]:
+        - heading "Загрузить материалы" [level=2] [ref=e93]
+        - button "Закрыть" [ref=e94] [cursor=pointer]
+      - generic [ref=e95]:
+        - button "Выберите или перетащите файлы PDF, DOCX, PPTX и другие форматы до 50 МБ" [active] [ref=e96] [cursor=pointer]:
+          - img [ref=e97]
+          - strong [ref=e99]: Выберите или перетащите файлы
+          - generic [ref=e100]: PDF, DOCX, PPTX и другие форматы до 50 МБ
+        - group [ref=e101]:
+          - generic "Класс, предмет и тип материала" [ref=e102] [cursor=pointer]
+          - option "Выберите класс" [selected]
+          - option "1А"
+          - option "2Е"
+          - option "3Д"
+          - option "4Г"
+          - option "5В"
+          - option "6Б"
+          - option "7А"
+          - option "8Е"
+          - option "9Д"
+          - option "10Г"
+          - option "11В"
+          - option "Выберите предмет" [selected]
+          - option "Русский язык"
+          - option "Математика"
+          - option "Литературное чтение"
+          - option "Окружающий мир"
+          - option "Английский язык"
+          - option "История"
+          - option "География"
+          - option "Биология"
+          - option "Физика"
+          - option "ИЗО"
+          - option "Определить по файлу" [selected]
+          - option "План урока"
+          - option "Презентация"
+          - option "Рабочий лист"
+          - option "Тест"
+          - option "Диктант"
+          - option "Вопросы для повторения"
+          - option "Карточки"
+          - option "Методические рекомендации"
+          - option "Таблица"
+          - option "Скан"
+          - option "Другое"
+        - button "Сохранить в библиотеку" [disabled] [ref=e103]

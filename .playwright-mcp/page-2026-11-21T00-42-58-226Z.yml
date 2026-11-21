@@ -1,0 +1,90 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - button "Поиск" [ref=e16] [cursor=pointer]:
+          - img [ref=e17]
+        - button "Уведомления" [ref=e20] [cursor=pointer]:
+          - img [ref=e21]
+        - button "Профиль · Анна Соколова" [ref=e23] [cursor=pointer]: АС
+        - button "Выйти" [ref=e24] [cursor=pointer]:
+          - img [ref=e25]
+    - generic [ref=e27]:
+      - generic [ref=e29]:
+        - heading "Задания" [level=1] [ref=e30]
+        - paragraph [ref=e31]: Управляйте заданиями, выдавайте их классам и отслеживайте выполнение
+      - generic [ref=e32]:
+        - generic [ref=e33]:
+          - button "Создать задание" [ref=e34] [cursor=pointer]:
+            - img [ref=e35]
+            - text: Создать задание
+          - button "Другие способы создания" [ref=e37] [cursor=pointer]:
+            - img [ref=e38]
+        - button "Шаблоны" [ref=e40] [cursor=pointer]:
+          - img [ref=e41]
+          - text: Шаблоны
+        - button "Из архива" [ref=e43] [cursor=pointer]:
+          - img [ref=e44]
+          - text: Из архива
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - tablist "Список заданий" [ref=e48]:
+            - tab "Все задания" [selected] [ref=e49] [cursor=pointer]
+            - tab "Активные" [ref=e50] [cursor=pointer]
+            - tab "На проверке" [ref=e51] [cursor=pointer]
+            - tab "Завершённые" [ref=e52] [cursor=pointer]
+            - tab "Черновики" [ref=e53] [cursor=pointer]
+          - region "Задания" [ref=e54]:
+            - heading "Задания" [level=2] [ref=e55]
+            - table "Задания" [ref=e56]:
+              - rowgroup [ref=e64]:
+                - row "Выбор задания Название Класс Срок сдачи ↓ Статус Действия" [ref=e65]:
+                  - columnheader "Выбор задания" [ref=e66]
+                  - columnheader "Название" [ref=e67]
+                  - columnheader "Класс" [ref=e68]
+                  - columnheader "Срок сдачи ↓" [ref=e69]:
+                    - button "Срок сдачи ↓" [ref=e70] [cursor=pointer]
+                  - columnheader "Статус" [ref=e71]
+                  - columnheader "Действия" [ref=e72]
+              - rowgroup [ref=e73]:
+                - row "Заданий пока нет Подготовьте первое задание выше." [ref=e74]:
+                  - cell "Заданий пока нет Подготовьте первое задание выше." [ref=e75]:
+                    - strong [ref=e76]: Заданий пока нет
+                    - paragraph [ref=e77]: Подготовьте первое задание выше.
+        - complementary "Сводка заданий" [ref=e78]:
+          - generic [ref=e79]:
+            - heading "Быстрые действия" [level=2] [ref=e80]
+            - button "Выдать задание классу" [ref=e81] [cursor=pointer]:
+              - img [ref=e82]
+              - text: Выдать задание классу
+              - img [ref=e84]
+            - button "Запланировать на дату" [ref=e86] [cursor=pointer]:
+              - img [ref=e87]
+              - text: Запланировать на дату
+              - img [ref=e89]
+            - button "Организовать в папку" [ref=e91] [cursor=pointer]:
+              - img [ref=e92]
+              - text: Организовать в папку
+              - img [ref=e94]
+          - generic [ref=e96]:
+            - generic [ref=e97]:
+              - heading "Классы" [level=2] [ref=e98]
+              - button "Все классы" [ref=e99] [cursor=pointer]:
+                - text: Все классы
+                - img [ref=e100]
+            - list [ref=e102]:
+              - listitem [ref=e103]:
+                - 'button "5В Выдано: 0 На проверке: 0" [ref=e104] [cursor=pointer]':
+                  - generic [ref=e105]: 5В
+                  - generic [ref=e106]: "Выдано: 0"
+                  - generic [ref=e107]: "На проверке: 0"
+          - generic [ref=e108]:
+            - heading "Ближайшие дедлайны" [level=2] [ref=e109]
+            - paragraph [ref=e110]: Ближайших сроков нет.

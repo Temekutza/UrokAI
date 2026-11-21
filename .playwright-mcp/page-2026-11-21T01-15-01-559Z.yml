@@ -1,0 +1,76 @@
+- generic [ref=e65]:
+  - link "Перейти к содержимому" [ref=e66] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e67]:
+    - button "UrokAI" [ref=e68] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e72] [cursor=pointer]:
+      - img [ref=e73]
+      - text: Меню
+  - main [ref=e75]:
+    - group "Действия кабинета" [ref=e76]:
+      - generic [ref=e77]:
+        - button "Поиск" [ref=e78] [cursor=pointer]:
+          - img [ref=e79]
+        - button "Уведомления" [ref=e82] [cursor=pointer]:
+          - img [ref=e83]
+        - button "Профиль · Анна Соколова" [ref=e85] [cursor=pointer]: АС
+        - button "Выйти" [ref=e86] [cursor=pointer]:
+          - img [ref=e87]
+    - generic [ref=e89]:
+      - generic [ref=e90]:
+        - heading "Проверка работ" [level=1] [ref=e91]
+        - button "Загрузить работу" [ref=e93] [cursor=pointer]
+      - region "Конвейер проверки" [ref=e94]:
+        - region "Очередь работ" [ref=e95]:
+          - generic [ref=e96]:
+            - heading "Климат России" [level=2] [ref=e160]
+            - paragraph [ref=e98]: 3Д · Окружающий мир
+          - generic [ref=e99]:
+            - combobox "Работа ученика" [ref=e102] [cursor=pointer]:
+              - generic [ref=e103]: Егор Соколов · Климат России · оценка 3
+              - img
+            - generic [ref=e104]:
+              - button "Предыдущая работа" [ref=e105] [cursor=pointer]:
+                - img [ref=e106]
+              - button "Следующая работа" [disabled] [ref=e108]:
+                - img [ref=e109]
+            - generic [ref=e111]:
+              - status [ref=e112]: 2 из 2 работ
+              - progressbar "Позиция в очереди" [ref=e113]
+        - generic [ref=e114]:
+          - region "Работа ученика" [ref=e115]:
+            - generic [ref=e116]:
+              - heading "Работа ученика" [level=2] [ref=e117]
+              - generic [ref=e118]:
+                - group "Страницы скана" [ref=e119]:
+                  - button "Предыдущая страница" [disabled] [ref=e120]:
+                    - img [ref=e121]
+                  - generic [ref=e123]: 1 из 1
+                  - button "Следующая страница" [disabled] [ref=e124]:
+                    - img [ref=e125]
+                - group "Масштаб скана" [ref=e127]:
+                  - button "Уменьшить масштаб" [ref=e128] [cursor=pointer]:
+                    - img [ref=e129]
+                  - combobox "Масштаб скана" [ref=e132] [cursor=pointer]:
+                    - generic [ref=e133]: 100%
+                    - img [ref=e135]
+                  - button "Увеличить масштаб" [ref=e137] [cursor=pointer]:
+                    - img [ref=e138]
+            - generic "Область скана" [ref=e140]:
+              - iframe [ref=e163]:
+                
+          - generic [ref=e164]:
+            - paragraph [ref=e165]: У задания нет критериев. Оценку и комментарий можно сохранить без них.
+            - region "Оценка выставлена" [ref=e166]:
+              - generic [ref=e167]:
+                - heading "Оценка выставлена" [level=2] [ref=e168]
+                - paragraph [ref=e169]: Она сохранена в журнале и видна ученику, родителю и учителю.
+              - status [ref=e170]:
+                - text: Оценка
+                - strong [ref=e171]: "3"
+            - generic [ref=e172]:
+              - generic [ref=e173] [cursor=pointer]:
+                - switch "Автопереход к следующей" [checked] [ref=e174]
+                - generic [ref=e175]: Автопереход к следующей
+              - button "Как работает автопереход" [ref=e176] [cursor=pointer]:
+                - img [ref=e177]

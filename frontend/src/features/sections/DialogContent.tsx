@@ -7,12 +7,12 @@ import { DraftForm } from './DraftForm';
 import { SearchDialog } from './SearchDialog';
 import { UploadForm } from './UploadForm';
 import { draftActions, materialActions, materials } from './demoContent';
-import { useWorkspace } from './workspaceStore';
 import styles from './sections.module.css';
 
 interface Props {
   action: DialogAction;
   itemId: string | undefined;
+  seed?: { title: string; description: string } | undefined;
   onDone: (page: Page) => void;
   onClose: () => void;
   onAction: (action: DashboardAction, itemId?: string) => void;
@@ -22,9 +22,7 @@ interface Props {
   onBusy: (busy: boolean) => void;
 }
 
-export const DialogContent = memo(function DialogContent({ action, itemId, onDone, onClose, onAction, onPrompt, onClass, onReview, onBusy }: Props) {
-  const { preferences } = useWorkspace();
-  const openSettings = useCallback(() => onDone('settings'), [onDone]);
+export const DialogContent = memo(function DialogContent({ action, itemId, seed, onDone, onClose, onAction, onPrompt, onClass, onReview, onBusy }: Props) {
   const draftAction = draftActions.find((candidate) => candidate === action);
   const materialAction = materialActions.find((candidate) => candidate === action);
   const material = materialAction && materials[materialAction];
@@ -32,7 +30,7 @@ export const DialogContent = memo(function DialogContent({ action, itemId, onDon
     if (material) onPrompt(`Подготовь рабочий лист по материалу ${material.title}`);
   }, [material, onPrompt]);
 
-  if (draftAction) return <DraftForm key={draftAction} action={draftAction} itemId={itemId} onDone={onDone} onReminder={onClose} />;
+  if (draftAction) return <DraftForm key={draftAction} action={draftAction} itemId={itemId} seed={seed} onDone={onDone} onReminder={onClose} />;
   if (material) return (
     <div className={styles.section__form}>
       <p className={styles.section__meta}>{material.meta}</p>
@@ -46,13 +44,6 @@ export const DialogContent = memo(function DialogContent({ action, itemId, onDon
     case 'review-metrics': return <ReviewMetricsPanel />;
     case 'upload': return <UploadForm onDone={onDone} onBusy={onBusy} />;
     case 'add-class': return <AddClassForm onCreated={onClass} />;
-    case 'profile': return (
-      <div className={styles.section__form}>
-        <p><strong>{preferences.name}</strong> · Учитель</p>
-        <div><h3>Предметы учителя</h3><p>{preferences.subjects.join(' · ') || 'Предметы ещё не назначены.'}</p></div>
-        <button className={styles.section__primary} type="button" onClick={openSettings}>Настроить профиль и предметы</button>
-      </div>
-    );
     default: return null;
   }
 });

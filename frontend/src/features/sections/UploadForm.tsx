@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { Page } from '../../app/navigation';
 import { OutlineIcon } from '../../shared/OutlineIcon';
+import { SelectField } from '../../shared/SelectField';
 import { createMaterialFromFile } from '../materials/catalog';
 import { commitMaterialCatalog } from '../materials/catalogStorage';
 import { isDidactic, materialTypes, materialUses, type MaterialType, type MaterialUse } from '../materials/types';
@@ -88,15 +89,10 @@ export function UploadForm({ onDone, folderId = null, onBusy }: {
       <summary>Класс, предмет и тип материала</summary>
       <div className={styles.section__form}>
         <div className={styles.section__school}><SchoolFields className={className} subject={subject} onClass={setClassName} onSubject={setSubject} flatClasses /></div>
-        <label className={styles.section__field}>Тип материала
-          <select className={styles.section__input} value={type} onChange={(event) => setType(event.target.value as MaterialType | '')}>
-            <option value="">Определить по файлу</option>
-            {Object.entries(materialTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        {type && isDidactic(type) && <label className={styles.section__field}>Использование
-          <select className={styles.section__input} name="use">{Object.entries(materialUses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        </label>}
+        <SelectField label="Тип материала" value={type} onChange={(value) => setType(value as MaterialType | '')} placeholder="Определить по файлу"
+          options={[{ value: '', label: 'Определить по файлу' }, ...Object.entries(materialTypes).map(([value, label]) => ({ value, label }))]} />
+        {type && isDidactic(type) && <SelectField name="use" label="Использование" defaultValue="classroom"
+          options={Object.entries(materialUses).map(([value, label]) => ({ value, label }))} />}
       </div>
     </details>
     {error && <p className={styles.section__error} role="alert">{error}</p>}

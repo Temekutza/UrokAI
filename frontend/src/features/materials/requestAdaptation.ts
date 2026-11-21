@@ -1,16 +1,26 @@
-import { adaptationFileError, adaptationTextLimit, type AdaptationInput, type AdaptationRequest, type AdaptationResult } from './adaptation';
+import { adaptationLengths, adaptationTextLimit, adaptationTypes, type AdaptationInput, type AdaptationResult } from './adaptation';
+import { requestAssistant, requestDocument } from '../../shared/backend';
+import { currentEngine } from '../../shared/engine';
 import { mockAdaptation } from './mockAdaptation';
 
-const endpoint = '/api/material-adaptations';
+const backendFileLimit = 20 * 1024 * 1024;
 
-function isResult(value: unknown): value is Omit<AdaptationResult, 'notice'> {
-  if (!value || typeof value !== 'object' || !('title' in value) || !('sections' in value)) return false;
-  return typeof value.title === 'string' && Boolean(value.title.trim()) && value.title.length <= 180
-    && Array.isArray(value.sections) && value.sections.length > 0 && value.sections.length <= 20
-    && value.sections.every((section: unknown) => Boolean(section) && typeof section === 'object' && section !== null
-      && 'title' in section && typeof section.title === 'string' && Boolean(section.title.trim()) && section.title.length <= 180
-      && 'items' in section && Array.isArray(section.items) && section.items.length > 0 && section.items.length <= 100
-      && section.items.every((item: unknown) => typeof item === 'string' && Boolean(item.trim()) && item.length <= 5_000));
+function sourceText(input: AdaptationInput): string {
+  if (input.source.kind === 'text') return input.source.text;
+  if (input.source.kind === 'topic') return input.source.topic;
+  if (input.source.kind === 'library') return [input.source.title, input.source.description].filter(Boolean).join('\n');
+  return '';
+}
+
+function adaptationPrompt(input: AdaptationInput): string {
+  const extras = [
+    input.questionCount ? `Вопросов: ${input.questionCount}.` : '',
+    input.difficulty ? `Сложность: ${input.difficulty}.` : '',
+    input.withAnswers ? 'Добавь ответы.' : 'Ответы не добавляй.',
+    input.withCriteria ? 'Добавь критерии проверки.' : '',
+    input.instruction ? `Пожелание учителя: ${input.instruction}` : '',
+  ].filter(Boolean).join(' ');
+  return `Преобразуй учебный материал в формат «${adaptationTypes[input.type]}», объём «${adaptationLengths[input.length]}», предмет «${input.subject}». ${extras} Каждый пункт ответа — отдельная строка.`;
 }
 
 export async function requestAdaptation(input: AdaptationInput, signal: AbortSignal): Promise<AdaptationResult> {
@@ -25,32 +35,14 @@ export async function requestAdaptation(input: AdaptationInput, signal: AbortSig
   }
   if (import.meta.env.VITE_MATERIAL_ADAPTATION_MODE !== 'api') return mockAdaptation(input);
 
-  const { source, ...options } = input;
-  const metadata: AdaptationRequest = {
-    ...options,
-    source: source.kind === 'file' ? { kind: 'file' }
-      : source.kind === 'library' ? { kind: 'library', materialId: source.materialId } : source,
-  };
-  const attachment = 'file' in source ? source.file : undefined;
-  // Local library uploads have device-only IDs, so send their bytes as a file source.
-  if (attachment) {
-    const error = adaptationFileError(attachment);
-    if (error) throw new Error(error);
-    metadata.source = { kind: 'file' };
-  }
-  const body = new FormData();
-  body.set('request', JSON.stringify(metadata));
-  if (attachment) body.set('file', attachment);
-  const response = await fetch(endpoint, { method: 'POST', body, signal, headers: { Accept: 'application/json' } });
-  if (!response.ok) {
-    if (response.status === 413) throw new Error('Источник превышает допустимый размер.');
-    if (response.status === 415 || response.status === 422) throw new Error('Сервер не смог обработать источник. Проверьте данные или выберите другой материал.');
-    if (response.status === 401 || response.status === 403) throw new Error('Нет доступа к преобразованию материала.');
-    if (response.status === 404) throw new Error('Источник или сервис преобразования недоступен.');
-    if (response.status === 429) throw new Error('Слишком много запросов. Повторите попытку позже.');
-    throw new Error('Сервис преобразования временно недоступен.');
-  }
-  const result: unknown = await response.json().catch(() => null);
-  if (!isResult(result)) throw new Error('Сервис вернул результат в неверном формате.');
-  return { title: result.title, sections: result.sections };
+  const attachment = 'file' in input.source ? input.source.file : undefined;
+  if (attachment && attachment.size > backendFileLimit) throw new Error('Источник превышает допустимый размер.');
+  const prompt = adaptationPrompt(input);
+  const engine = currentEngine();
+  const result = attachment
+    ? await requestDocument(prompt, engine, [attachment], signal)
+    : await requestAssistant(prompt, engine, sourceText(input).slice(0, 8000), signal);
+  const items = result.items.map((item) => item.trim()).filter(Boolean).slice(0, 100);
+  if (!result.title.trim() || !items.length) throw new Error('Сервис вернул результат в неверном формате.');
+  return { title: result.title.slice(0, 180), sections: [{ title: result.title.slice(0, 180), items }] };
 }

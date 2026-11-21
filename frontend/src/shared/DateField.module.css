@@ -1,0 +1,58 @@
+.date { display: grid; gap: 6px; min-width: 0; }
+.date__label { font-weight: 560; }
+.date__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #d8d0e7;
+  border-radius: 11px;
+  background: #fffdfd;
+  color: #191630;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.date__trigger svg { flex: none; color: #5c4d86; }
+.date__trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date__trigger[data-placeholder] { color: #605776; }
+.date__trigger:hover { background: #f9f6fe; border-color: #afa0ce; }
+.date__trigger[aria-expanded='true'] { border-color: #8070ad; box-shadow: 0 0 0 3px #e7dff5; background: #fff; color: #191630; }
+.date__trigger[aria-invalid='true'] { border-color: #a14357; }
+.calendar {
+  position: fixed;
+  inset: auto;
+  z-index: 80;
+  margin: 0;
+  padding: 8px 10px 12px;
+  border: 1px solid #ddd4ea;
+  border-radius: 16px;
+  background: #fffdfd;
+  color: #191630;
+  box-shadow: 0 16px 40px #2518462e;
+}
+.calendar__picker {
+  --rdp-accent-color: #5c4d86;
+  --rdp-accent-background-color: #efe8f8;
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-border-radius: 10px;
+  --rdp-today-color: #2f6d66;
+  --rdp-selected-border: 2px solid #5c4d86;
+  --rdp-nav_button-height: 32px;
+  --rdp-nav_button-width: 32px;
+  margin: 0;
+}
+.calendar__picker :global(.rdp-selected) { font-size: inherit; }
+.calendar__picker :global(.rdp-selected) :global(.rdp-day_button) {
+  border-color: #5c4d86;
+  background: #5c4d86;
+  color: #fff;
+}
+.calendar__picker :global(.rdp-day_button):hover { background: #f3eef9; }
+.calendar__picker :global(.rdp-selected) :global(.rdp-day_button):hover { background: #4c3f74; color: #fff; }

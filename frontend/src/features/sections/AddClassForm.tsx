@@ -1,6 +1,8 @@
 import { memo, useId, useState, type FormEvent } from 'react';
 import { createId } from '../../shared/createId';
-import { grades, gradeOf } from './school';
+import { SelectField } from '../../shared/SelectField';
+import { VoiceField } from '../../shared/VoiceButton';
+import { grades } from './school';
 import { saveWorkspace, useWorkspace } from './workspaceStore';
 import styles from './sections.module.css';
 import formStyles from './AddClassForm.module.css';
@@ -15,20 +17,20 @@ export const AddClassForm = memo(function AddClassForm({ onCreated }: { onCreate
     const data = new FormData(form);
     const showError = (field: 'grade' | 'letter', message: string) => {
       setError({ field, message });
-      form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+      (form.querySelector<HTMLElement>(`[data-field="${field}"]`) ?? form.querySelector<HTMLElement>(`[name="${field}"]`))?.focus();
     };
     const grade = grades.find((value) => value === Number(data.get('grade')));
     if (grade === undefined) {
-      showError('grade', 'Выберите класс с 1 по 9.');
+      showError('grade', 'Выберите класс с 1 по 11.');
       return;
     }
     const letter = String(data.get('letter') ?? '').trim().toLocaleUpperCase('ru');
-    if (letter && !/^[А-ЯЁ]$/u.test(letter)) {
+    if (!/^[А-ЯЁ]$/u.test(letter)) {
       showError('letter', 'Укажите одну русскую букву.');
       return;
     }
-    const name = letter ? `${grade}${letter}` : `${grade} класс`;
-    if (classes.some((group) => gradeOf(group.name) === grade && (letter ? group.name === name : group.name.endsWith(' класс')))) {
+    const name = `${grade}${letter}`;
+    if (classes.some((group) => group.name === name)) {
       showError('letter', 'Такой класс уже есть.');
       return;
     }
@@ -40,24 +42,22 @@ export const AddClassForm = memo(function AddClassForm({ onCreated }: { onCreate
     <form className={styles.section__form} onSubmit={submit}>
       <div className={formStyles.form__fields}>
         <div className={formStyles.form__row}>
-          <label className={styles.section__field}>Параллель
-            <select className={styles.section__input} name="grade" defaultValue="" required
-              aria-invalid={error?.field === 'grade' || undefined} aria-describedby={error?.field === 'grade' ? errorId : undefined}
-              onChange={() => setError(null)}>
-              <option value="" disabled>Выберите класс</option>
-              {grades.map((grade) => <option key={grade} value={grade}>{grade} класс</option>)}
-            </select>
-          </label>
+          <SelectField name="grade" label="Параллель" defaultValue="" required placeholder="Выберите класс"
+            invalid={error?.field === 'grade'} {...(error?.field === 'grade' ? { describedBy: errorId } : {})}
+            onChange={() => setError(null)}
+            options={grades.map((grade) => ({ value: String(grade), label: grade + ' класс' }))} />
           <label className={styles.section__field}>Буква класса
-            <input className={styles.section__input} name="letter" maxLength={1} placeholder="Например, Б"
-              aria-invalid={error?.field === 'letter' || undefined} aria-describedby={error?.field === 'letter' ? errorId : undefined}
-              onChange={() => setError(null)} />
+            <VoiceField>
+              <input className={styles.section__input} name="letter" maxLength={1} required placeholder="Например, Б"
+                aria-invalid={error?.field === 'letter' || undefined} aria-describedby={error?.field === 'letter' ? errorId : undefined}
+                onChange={() => setError(null)} />
+            </VoiceField>
           </label>
         </div>
         {error && <p id={errorId} className={styles.section__error} role="alert">{error.message}</p>}
         <label className={styles.section__field}>
           <span>Заметка <span className={formStyles.form__optional}>· необязательно</span></span>
-          <textarea className={styles.section__input} name="note" maxLength={150} rows={2} />
+          <VoiceField><textarea className={styles.section__input} name="note" maxLength={150} rows={2} /></VoiceField>
         </label>
       </div>
       <div className={formStyles.form__footer}>

@@ -4,12 +4,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.router import router
+from features.accounts import ensure_accounts
 from features.archive import engine
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     engine()
+    ensure_accounts()
     yield
 
 

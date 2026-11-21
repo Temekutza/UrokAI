@@ -1,93 +1,119 @@
-import { useState, type FormEvent } from 'react';
-import { createId } from '../../shared/createId';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { studentName } from '../classes/studentData';
-import { ClassOptions } from '../sections/SchoolFields';
+import { SelectField } from '../../shared/SelectField';
+import { classSelectOptions } from '../sections/SchoolFields';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
+import { uploadSubmission } from '../../shared/backend';
 import styles from '../sections/sections.module.css';
-import { checkSubmission } from '../../shared/backend';
 import { checkCriteria } from './rubric';
-import type { ReviewWork } from './types';
+import { workFromSubmission } from './storedWork';
+
+const accepted = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 export function ReceiveWorkForm({ taskId, onReceived }: { taskId: string | undefined; onReceived: (id: string) => void }) {
   const { assignments, students, classes } = useWorkspace();
   const preset = assignments.find((task) => task.id === taskId && (task.status === 'published' || task.status === 'inProgress'));
   const [classId, setClassId] = useState(() => classes.find(({ name }) => name === preset?.className)?.id ?? '');
+  const [studentId, setStudentId] = useState('');
   const [assignmentId, setAssignmentId] = useState(preset?.id ?? '');
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const current = classes.find(({ id }) => id === classId);
   const active = students.filter((student) => student.classId === classId && !student.archived);
   const available = assignments.filter((task) => task.className === current?.name
     && (task.status === 'published' || task.status === 'inProgress'));
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const assignment = available.find(({ id }) => id === assignmentId);
-    const student = active.find(({ id }) => id === data.get('student'));
-    const text = String(data.get('answer') ?? '').trim();
-    const file = data.get('scan');
-    const scan = file instanceof File && file.size > 0 ? file : undefined;
-    if (!assignment || !student || !current) return;
-    if (!text && !scan) { setError('Добавьте ответ или скан.'); return; }
-    if (scan && !['image/jpeg', 'image/png', 'image/webp'].includes(scan.type)) {
-      setError('Выберите изображение JPG, PNG или WebP.');
+  const takeFiles = (list: FileList | File[]) => {
+    const next = [...list];
+    if (next.some((file) => !accepted.includes(file.type) && !/\.(?:jpe?g|png|webp|pdf)$/iu.test(file.name))) {
+      setError('Нужны JPG, PNG, WebP или PDF.');
       return;
     }
-    const criteria = assignment.criteria ?? [];
-    setPending(true);
+    if (next.some((file) => file.size > 20 * 1024 * 1024)) {
+      setError('Каждый файл должен быть не больше 20 МБ.');
+      return;
+    }
+    if (files.length + next.length > 8) {
+      setError('К одной работе можно прикрепить не больше 8 файлов.');
+      return;
+    }
     setError('');
-    checkSubmission(text, scan, criteria)
-      .then((result) => {
-        const note = [result.title, ...result.items].filter(Boolean).join('\n');
-        const work: ReviewWork = {
-          id: createId(), student: studentName(student), studentId: student.id, className: current.name, title: assignment.title,
-          assignmentId, subject: assignment.subject ?? '', receivedAt: new Date().toISOString(), answer: text,
-          criteria: checkCriteria(criteria, text), grade: null, status: 'pending', draftSaved: false,
-          scanUrl: scan ? URL.createObjectURL(scan) : '', comment: note, annotations: [],
-        };
-        saveWorkspace((state) => ({
-          ...state, reviews: [work, ...state.reviews],
-          students: state.students.map((item) => item.id === student.id ? { ...item, lastActivity: work.receivedAt ?? null } : item),
+    setFiles((currentFiles) => [...currentFiles, ...next]);
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const assignment = available.find(({ id }) => id === assignmentId);
+    const student = active.find(({ id }) => id === studentId);
+    if (!current || !student || !assignment) {
+      setError(!current ? 'Выберите класс.' : !student ? 'Выберите ученика.' : 'Сначала опубликуйте задание.');
+      return;
+    }
+    if (!files.length) { setError('Прикрепите файл работы.'); return; }
+    const body = new FormData();
+    for (const file of files) body.append('file', file);
+    body.set('student', studentName(student));
+    body.set('student_id', student.id);
+    body.set('class_name', current.name);
+    body.set('assignment_id', assignment.id);
+    body.set('title', assignment.title);
+    body.set('subject', assignment.subject ?? '');
+    body.set('criteria', JSON.stringify(assignment.criteria?.length ? checkCriteria(assignment.criteria, '') : []));
+    setError('');
+    setProgress(0);
+    uploadSubmission(body, setProgress)
+      .then((saved) => {
+        const work = workFromSubmission(saved);
+        saveWorkspace((workspace) => ({
+          ...workspace,
+          reviews: [work, ...workspace.reviews.filter(({ id }) => id !== work.id)],
         }));
         onReceived(work.id);
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : 'Проверка сейчас не выполнилась.');
+        setError(reason instanceof Error ? reason.message : 'Работу не удалось сохранить.');
       })
-      .finally(() => setPending(false));
+      .finally(() => setProgress(null));
+  };
+
+  const drop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (progress === null) takeFiles(event.dataTransfer.files);
   };
 
   return (
     <form className={styles.section__form} onSubmit={submit}>
-      <p className={styles.section__meta}>Загрузите свою работу: текст, фото страницы или оба варианта. Backend отправит её в модель, замечания появятся в комментарии проверки.</p>
-      <label className={styles.section__field}>Класс
-        <select className={styles.section__input} value={classId} required
-          onChange={(event) => { setClassId(event.currentTarget.value); setAssignmentId(''); setError(''); }}>
-          <option value="">Выберите класс</option><ClassOptions classes={classes} byId />
-        </select>
-      </label>
-      <label className={styles.section__field}>Задание
-        <select className={styles.section__input} value={assignmentId} required onChange={(event) => setAssignmentId(event.currentTarget.value)}>
-          <option value="">{current && !available.length ? 'Нет опубликованных заданий' : 'Выберите задание'}</option>
-          {available.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-        </select>
-      </label>
-      <label className={styles.section__field}>Ученик
-        <select key={classId} className={styles.section__input} name="student" defaultValue="" required>
-          <option value="">{current && !active.length ? 'Сначала добавьте ученика в класс' : 'Выберите ученика'}</option>
-          {active.map((student) => <option key={student.id} value={student.id}>{studentName(student)}</option>)}
-        </select>
-      </label>
-      {current && !active.length && <p className={styles.section__meta}>Добавьте ученика в разделе «Классы», чтобы принять его работу.</p>}
-      <label className={styles.section__field}>Ответ ученика
-        <textarea className={styles.section__input} name="answer" maxLength={5000} rows={3} />
-      </label>
-      <label className={styles.section__field}>Скан работы
-        <input className={styles.section__input} name="scan" type="file" accept="image/jpeg,image/png,image/webp" />
-      </label>
+      <p className={styles.section__meta}>Файл сохранится на сервере и появится в очереди проверки.</p>
+      <SelectField label="Класс" value={classId} required disabled={progress !== null} placeholder="Выберите класс"
+        options={classSelectOptions(classes, true)}
+        onChange={(value) => { setClassId(value); setStudentId(''); setAssignmentId(''); setError(''); }} />
+      <SelectField key={classId} label="Ученик" value={studentId} required disabled={progress !== null}
+        placeholder={current && !active.length ? 'Сначала добавьте ученика в класс' : 'Выберите ученика'}
+        options={active.map((student) => ({ value: student.id, label: studentName(student) }))}
+        onChange={(value) => { setStudentId(value); setError(''); }} />
+      <SelectField label="Задание" value={assignmentId} required disabled={progress !== null}
+        placeholder={current && !available.length ? 'Нет опубликованных заданий' : 'Выберите задание'}
+        options={available.map(({ id, title }) => ({ value: id, label: title }))}
+        onChange={(value) => { setAssignmentId(value); setError(''); }} />
+      {current && !available.length && <p className={styles.section__meta}>Опубликуйте задание в разделе «Задания», затем вернитесь к загрузке.</p>}
+      <div className={styles.section__field} onDragOver={(event) => event.preventDefault()} onDrop={drop}>
+        <span>Файлы работы</span>
+        <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf"
+          disabled={progress !== null} onChange={(event) => { if (event.currentTarget.files) takeFiles(event.currentTarget.files); event.currentTarget.value = ''; }} />
+        <button className={styles.section__secondary} type="button" disabled={progress !== null} onClick={() => fileInput.current?.click()}>Выбрать файлы</button>
+        <span className={styles.section__meta}>JPG, PNG, WebP или PDF. До 20 МБ на файл.</span>
+      </div>
+      {files.length > 0 && <ul className={styles.section__uploadList} aria-label="Выбранные файлы">
+        {files.map((file, index) => <li key={`${file.name}-${index}`}>
+          <span>{file.name}</span>
+          <button className={styles.section__secondary} type="button" disabled={progress !== null} onClick={() => setFiles((currentFiles) => currentFiles.filter((_, item) => item !== index))}>Убрать</button>
+        </li>)}
+      </ul>}
+      {progress !== null && <p role="status">Загрузка {progress}%</p>}
       {error && <p className={styles.section__error} role="alert">{error}</p>}
-      <button className={styles.section__primary} type="submit" disabled={pending}>{pending ? 'Проверяем' : 'Сдать и проверить'}</button>
+      <button className={styles.section__primary} type="submit" disabled={progress !== null || !studentId || !assignmentId || !files.length}>{progress !== null ? 'Загружаем…' : 'Загрузить работу'}</button>
     </form>
   );
 }

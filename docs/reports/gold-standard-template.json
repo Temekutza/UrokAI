@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "documents": [
+    {
+      "document_id": "anonymous-stable-id",
+      "source_sha256": "sha256-without-original-filename",
+      "subject": "",
+      "grade_level": null,
+      "annotator_id": "",
+      "second_review": {
+        "required": true,
+        "annotator_id": "",
+        "status": "PENDING"
+      },
+      "pages": [
+        {
+          "page_id": "page-1",
+          "width_px": null,
+          "height_px": null,
+          "transcription": "",
+          "regions": [
+            {
+              "region_id": "region-1",
+              "question_id": "question-1",
+              "region_type": "answer",
+              "text": "",
+              "bbox_normalized": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 0.0,
+                "height": 0.0
+              },
+              "polygon_normalized": [],
+              "legibility": "READABLE"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "question_id": "question-1",
+          "prompt": "",
+          "accepted_answers": [],
+          "rubric": [
+            {
+              "criterion_id": "criterion-1",
+              "description": "",
+              "max_points": null
+            }
+          ],
+          "teacher_verified_issues": [],
+          "teacher_score": null,
+          "max_score": null
+        }
+      ]
+    }
+  ]
+}

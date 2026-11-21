@@ -1,1 +1,1 @@
-export const demoDate = '2026-11-20';
+export const demoDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date());

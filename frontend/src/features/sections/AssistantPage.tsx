@@ -1,17 +1,19 @@
 import { memo, useCallback, useState, type FormEvent } from 'react';
-import { requestAssistant, requestDocument, requestPresentation, type AssistantEngine, type AssistantResult, type BuiltPresentation } from '../../shared/backend';
+import { createId } from '../../shared/createId';
+import { VoiceField } from '../../shared/VoiceButton';
+import { requestAssistant, requestDocument, requestPresentation, type AssistantResult, type BuiltPresentation } from '../../shared/backend';
+import { currentEngine, engineLabel } from '../../shared/engine';
+import { createMaterialFromFile, storeGeneratedMaterial, withMaterialContent } from '../materials/catalog';
 import { saveWorkspace, useWorkspace } from './workspaceStore';
 import styles from './sections.module.css';
 
 export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: string }) {
   const { preferences } = useWorkspace();
-  const [engine, setEngine] = useState<AssistantEngine>('ollama');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [result, setResult] = useState<AssistantResult>();
   const [built, setBuilt] = useState<BuiltPresentation>();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
-
   const submit = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -31,11 +33,18 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
         setFailure('Прикрепите хотя бы один файл.');
         return;
       }
-      requestPresentation(query, engine, attachments)
-        .then((next) => {
+      requestPresentation(query, currentEngine(), attachments)
+        .then(async (next) => {
           setBuilt((current) => {
             if (current) URL.revokeObjectURL(current.url);
             return next;
+          });
+          const blob = await fetch(next.url).then((response) => response.blob());
+          const file = new File([blob], next.name, { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+          await storeGeneratedMaterial({
+            ...createMaterialFromFile(file, Date.now(), null),
+            title: query.slice(0, 180),
+            type: 'presentation',
           });
           const link = document.createElement('a');
           link.href = next.url;
@@ -48,12 +57,20 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
         .finally(() => setPending(false));
       return;
     }
+    const engine = currentEngine();
     const request = attachments.length
       ? requestDocument(query, engine, attachments)
       : requestAssistant(query, engine);
     request
-      .then((next) => {
+      .then(async (next) => {
         setResult(next);
+        const sections = next.sections?.length ? next.sections : [{ title: next.title, items: next.items }];
+        if (sections.some((section) => section.items.length)) {
+          await storeGeneratedMaterial(withMaterialContent({
+            id: createId(), title: next.title, description: next.items[0] ?? '', folderId: null, className: '',
+            type: 'other', format: 'document', modifiedAt: Date.now(), bytes: 0,
+          }, { title: next.title, sections }));
+        }
         if (preferences.assistantHistory) {
           saveWorkspace((current) => ({ ...current, assistantPrompt: query }));
         }
@@ -63,7 +80,7 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
         setFailure(error instanceof Error ? error.message : 'Модель сейчас не отвечает.');
       })
       .finally(() => setPending(false));
-  }, [attachments, engine, preferences.assistantHistory]);
+  }, [attachments, preferences.assistantHistory]);
 
   return (
     <section className={`${styles.section__card} ${styles.section__card_tinted}`}>
@@ -71,12 +88,6 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
         <h2>ИИ-помощник UrokAI</h2>
       </header>
       <p>Запрос уходит в backend и дальше в выбранную модель. Несколько файлов можно собрать в одну презентацию: текст и фото сохраняются, оформление становится цветами кабинета.</p>
-      <div className={styles.section__actions} role="group" aria-label="Модель">
-        <button type="button" className={engine === 'ollama' ? styles.section__primary : styles.section__secondary}
-          aria-pressed={engine === 'ollama'} onClick={() => setEngine('ollama')}>Локальная</button>
-        <button type="button" className={engine === 'yandex' ? styles.section__primary : styles.section__secondary}
-          aria-pressed={engine === 'yandex'} onClick={() => setEngine('yandex')}>Облачная</button>
-      </div>
       <form className={styles.section__form} onSubmit={submit}>
         <label className={styles.section__field} htmlFor="assistant-prompt">Тема или запрос</label>
         <label className={styles.section__secondary} htmlFor="assistant-file">Прикрепить файлы</label>
@@ -100,9 +111,11 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
           </ul>
         )}
         <div className={styles.section__compose}>
-          <textarea className={styles.section__input} id="assistant-prompt" name="prompt"
-            rows={3} maxLength={2000} required defaultValue={prompt}
-            placeholder="Например: из старой презентации возьми факты и обнови их" />
+          <VoiceField>
+            <textarea className={styles.section__input} id="assistant-prompt" name="prompt"
+              rows={3} maxLength={2000} required defaultValue={prompt}
+              placeholder="Например: из старой презентации возьми факты и обнови их" />
+          </VoiceField>
           <button className={styles.section__primary} type="submit" value="ask" disabled={pending}>
             {pending ? 'Ждём ответ' : 'Отправить'}
           </button>
@@ -115,6 +128,8 @@ export const AssistantPage = memo(function AssistantPage({ prompt }: { prompt: s
       {built && <p><a href={built.url} download={built.name}>Скачать {built.name}</a></p>}
       {result && (
         <article className={styles.section__result} aria-live="polite">
+          <p>{engineLabel(result.provider)}</p>
+          {result.notice && <p>{result.notice}</p>}
           <h3>{result.title}</h3>
           {result.text && <p>{result.text}</p>}
           {result.steps.length > 0 && <p>{result.steps.join(' → ')}</p>}

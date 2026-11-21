@@ -1,0 +1,62 @@
+- generic [ref=e65]:
+  - link "Перейти к содержимому" [ref=e66] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e67]:
+    - button "UrokAI" [ref=e68] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e72] [cursor=pointer]:
+      - img [ref=e73]
+      - text: Меню
+  - main [ref=e75]:
+    - group "Действия кабинета" [ref=e76]:
+      - generic [ref=e77]:
+        - combobox "Роль" [ref=e79] [cursor=pointer]:
+          - generic [ref=e80]: "Роль:"
+          - generic [ref=e81]: Ученик
+          - img [ref=e83]
+        - 'button "Уведомления: 2" [ref=e86] [cursor=pointer]':
+          - img [ref=e87]
+          - generic [ref=e89]: "2"
+        - button "Профиль · Соколов Илья" [ref=e90] [cursor=pointer]: СИ
+    - generic [ref=e91]:
+      - generic [ref=e92]:
+        - paragraph [ref=e93]: Пт, 20 ноября
+        - heading "Личный кабинет ученика" [level=1] [ref=e94]
+        - paragraph [ref=e95]: Ваши оценки, посещаемость и задания
+      - generic [ref=e96]:
+        - generic [ref=e97]:
+          - img [ref=e98]
+          - text: Ученик
+        - strong [ref=e100]: Соколов Илья, 5В
+      - generic [ref=e101]:
+        - region "Успеваемость" [ref=e102]:
+          - generic [ref=e103]:
+            - heading "Успеваемость" [level=2] [ref=e104]:
+              - img [ref=e105]
+              - text: Успеваемость
+            - generic [ref=e107]:
+              - button "Сдать работу" [ref=e108] [cursor=pointer]:
+                - img [ref=e109]
+                - text: Сдать работу
+              - combobox "Учебный период" [ref=e112] [cursor=pointer]:
+                - generic [ref=e113]: 2-я четверть
+                - img [ref=e115]
+          - status [ref=e117]: За выбранную четверть оценок пока нет.
+        - region "Посещаемость" [ref=e118]:
+          - generic [ref=e119]:
+            - heading "Посещаемость" [level=2] [ref=e120]:
+              - img [ref=e121]
+              - text: Посещаемость
+            - combobox "Месяц посещаемости" [ref=e124] [cursor=pointer]:
+              - generic [ref=e125]: Ноябрь
+              - img [ref=e127]
+          - generic [ref=e129]:
+            - generic [ref=e130]:
+              - term [ref=e131]: Присутствовал
+              - definition [ref=e132]: "0"
+            - generic [ref=e133]:
+              - term [ref=e134]: Был на больничном
+              - definition [ref=e135]: "0"
+            - generic [ref=e136]:
+              - term [ref=e137]: Пропусков
+              - definition [ref=e138]: "0"
+          - status [ref=e139]: За выбранный месяц записей пока нет.

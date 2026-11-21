@@ -106,6 +106,7 @@ button.section__row:hover {
   border-color: #e0ddea;
   background: #f8f7fc;
   color: #27223c;
+  text-decoration: none;
 }
 
 .section__secondary:hover {
@@ -137,6 +138,8 @@ button.section__row:hover {
   gap: 5px;
   font-weight: 700;
 }
+
+.section__field .section__meta { font-weight: 500; }
 
 .section__check {
   display: flex;
@@ -171,7 +174,44 @@ textarea.section__input {
 .section__compose, .section__actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.section__voice {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d9d7e6;
+  border-radius: 10px;
+  background: #fff;
+  color: #241f38;
+  font: inherit;
+  font-weight: 650;
+}
+
+.section__voice[aria-pressed="true"] {
+  background: #277e74;
+  color: #fff;
+  border-color: #277e74;
+}
+
+.section__uploadList {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.section__uploadList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: #f3f0f7;
+  overflow-wrap: anywhere;
 }
 
 .section__compose .section__primary {

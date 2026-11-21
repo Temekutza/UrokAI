@@ -226,12 +226,77 @@ class CabinetFile(Base):
     __table_args__ = {"comment": "Прикреплённые материалы и собранные презентации"}
 
     file_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    owner_id: Mapped[str] = mapped_column(Text, default="teacher-demo", index=True)
     original_name: Mapped[str] = mapped_column(Text)
     stored_name: Mapped[str] = mapped_column(Text)
     media_type: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LibraryMaterial(Base):
+    __tablename__ = "library_materials"
+    __table_args__ = {"comment": "Учебные материалы, импортированные в библиотеку кабинета"}
+
+    material_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(Text, default="teacher-demo", index=True)
+    batch_id: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, default="")
+    class_name: Mapped[str] = mapped_column(Text, default="")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    topic: Mapped[str] = mapped_column(Text, default="")
+    material_type: Mapped[str] = mapped_column(Text)
+    pedagogical_type: Mapped[str] = mapped_column(Text, default="")
+    format: Mapped[str] = mapped_column(Text)
+    use: Mapped[str] = mapped_column(Text, default="")
+    source_text: Mapped[str] = mapped_column(Text, default="")
+    text_status: Mapped[str] = mapped_column(Text, default="none")
+    confidence_json: Mapped[str] = mapped_column(Text, default="{}")
+    source_archive: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="imported")
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    assets: Mapped[list[LibraryAsset]] = relationship(back_populates="material", cascade="all, delete-orphan")
+
+
+class LibraryAsset(Base):
+    __tablename__ = "library_assets"
+    __table_args__ = {"comment": "Файлы учебного материала в хранилище кабинета"}
+
+    asset_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    material_key: Mapped[str] = mapped_column(ForeignKey("library_materials.material_key"))
+    entry_id: Mapped[str] = mapped_column(Text, unique=True)
+    role: Mapped[str] = mapped_column(Text)
+    original_name: Mapped[str] = mapped_column(Text)
+    archive_path: Mapped[str] = mapped_column(Text)
+    stored_name: Mapped[str] = mapped_column(Text)
+    media_type: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(Text)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    material: Mapped[LibraryMaterial] = relationship(back_populates="assets")
+
+
+class WorkGrade(Base):
+    __tablename__ = "work_grades"
+    __table_args__ = {"comment": "Итоговые оценки проверенных работ"}
+
+    submission_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    student_id: Mapped[str] = mapped_column(Text, default="")
+    student_name: Mapped[str] = mapped_column(Text, default="")
+    class_name: Mapped[str] = mapped_column(Text, default="")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    title: Mapped[str] = mapped_column(Text, default="")
+    teacher_id: Mapped[str] = mapped_column(Text, default="")
+    grade: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    graded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class CabinetNote(Base):
@@ -244,3 +309,37 @@ class CabinetNote(Base):
     answer: Mapped[str | None] = mapped_column(Text)
     provider: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChatThread(Base):
+    __tablename__ = "chat_threads"
+    __table_args__ = {"comment": "Диалоги аккаунта с помощником"}
+
+    thread_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(Text, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = {"comment": "Сообщения диалога с помощником"}
+
+    message_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    thread_id: Mapped[str] = mapped_column(ForeignKey("chat_threads.thread_id"), index=True)
+    payload: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CabinetAccount(Base):
+    __tablename__ = "cabinet_accounts"
+    __table_args__ = {"comment": "Учётные записи кабинета: учитель, ученик и родитель"}
+
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    role: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    login: Mapped[str] = mapped_column(Text, unique=True)
+    password: Mapped[str] = mapped_column(Text)
+    student_id: Mapped[str] = mapped_column(Text, default="")
+    class_id: Mapped[str] = mapped_column(Text, default="")

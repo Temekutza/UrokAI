@@ -1,0 +1,82 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - complementary [ref=e5]:
+      - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+      - button "Меню" [ref=e10] [cursor=pointer]:
+        - img [ref=e11]
+        - text: Меню
+    - main [ref=e13]:
+      - group "Действия кабинета" [ref=e14]:
+        - generic [ref=e15]:
+          - combobox "Роль" [ref=e17] [cursor=pointer]:
+            - generic [ref=e18]: "Роль:"
+            - generic [ref=e19]: Учитель
+            - img [ref=e21]
+          - button "Уведомления" [ref=e24] [cursor=pointer]:
+            - img [ref=e25]
+          - button "Профиль · Анна Соколова" [ref=e27] [cursor=pointer]: АС
+          - button "Выйти" [ref=e28] [cursor=pointer]:
+            - img [ref=e29]
+      - region "UrokAI" [ref=e70]:
+        - paragraph [ref=e32]: Пт, 20 ноября
+        - generic [ref=e33]:
+          - heading "UrokAI" [level=1] [ref=e71]
+          - generic [ref=e72]:
+            - paragraph [ref=e73]: Подготовь урок
+            - article "Подготовить урок" [ref=e78]:
+              - paragraph [ref=e79]: Подготовить урок
+              - 'heading "Название урока: Введение в глаголы настоящего времени" [level=2] [ref=e80]'
+              - list [ref=e81]:
+                - listitem [ref=e82]: "Цель: Познакомить учащихся с глаголами в настоящем времени, научить правильно их использовать в предложениях."
+                - listitem [ref=e83]: "Ход урока:"
+                - listitem [ref=e84]: "Объяснение темы: Дать определение глаголов настоящего времени, привести примеры и показать, как они образуются."
+                - listitem [ref=e85]: "Прослушивание и повторение: Учитель читает предложения с глаголами настоящего времени, учащиеся повторяют вслух."
+                - listitem [ref=e86]: "Обсуждение: Учащиеся в парах составляют собственные предложения, используя глаголы настоящего времени."
+                - listitem [ref=e87]: "Практика: Ученики выполняют упражнения из учебника и дополняют картинки предложениями с глаголами настоящего времени."
+              - button "Черновик открыт" [disabled] [ref=e89]
+          - generic [ref=e40]:
+            - generic [ref=e41]: Запрос
+            - textbox "Запрос" [ref=e42]:
+              - /placeholder: Напишите, что нужно сделать...
+            - generic [ref=e43]:
+              - button "Загрузить материалы" [ref=e44] [cursor=pointer]:
+                - img [ref=e45]
+              - generic [ref=e47]:
+                - button "Голосовой ввод" [ref=e48] [cursor=pointer]:
+                  - img [ref=e49]
+                - button "Отправить" [ref=e51] [cursor=pointer]:
+                  - img [ref=e52]
+  - dialog "Подготовить урок" [ref=e90]:
+    - generic [ref=e91]:
+      - banner [ref=e92]:
+        - heading "Подготовить урок" [level=2] [ref=e93]
+        - button "Закрыть" [ref=e94] [cursor=pointer]
+      - generic [ref=e95]:
+        - generic [ref=e96]:
+          - text: Название
+          - generic [ref=e97]:
+            - textbox "Название Голосовой ввод" [active] [ref=e98]: "Название урока: Введение в глаголы настоящего времени"
+            - button "Голосовой ввод" [ref=e99] [cursor=pointer]:
+              - img [ref=e100]
+        - generic [ref=e102]:
+          - generic [ref=e103]:
+            - generic [ref=e104]: Класс
+            - combobox "Класс" [ref=e105] [cursor=pointer]:
+              - generic [ref=e106]: Выберите класс
+              - img [ref=e108]
+            - combobox [ref=e110]
+          - generic [ref=e111]:
+            - generic [ref=e112]: Предмет
+            - combobox "Предмет" [ref=e113] [cursor=pointer]:
+              - generic [ref=e114]: Выберите предмет
+              - img [ref=e116]
+            - combobox [ref=e118]
+        - generic [ref=e119]:
+          - text: План урока
+          - generic [ref=e120]:
+            - textbox "План урока Голосовой ввод" [ref=e121]: "Цель 1. Цель: Познакомить учащихся с глаголами в настоящем времени, научить правильно их использовать в предложениях. 2. Ход урока: Ход урока 1. Объяснение темы: Дать определение глаголов настоящего времени, привести примеры и показать, как они образуются. 2. Прослушивание и повторение: Учитель читает предложения с глаголами настоящего времени, учащиеся повторяют вслух. Практика 1. Обсуждение: Учащиеся в парах составляют собственные предложения, используя глаголы настоящего времени. 2. Практика: Ученики выполняют упражнения из учебника и дополняют картинки предложениями с глаголами настоящего времени."
+            - button "Голосовой ввод" [ref=e122] [cursor=pointer]:
+              - img [ref=e123]
+        - button "Сохранить черновик" [ref=e125] [cursor=pointer]

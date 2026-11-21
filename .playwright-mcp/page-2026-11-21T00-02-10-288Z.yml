@@ -1,0 +1,225 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - navigation "Навигация" [ref=e10]:
+      - button "UrokAI" [ref=e11] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e14]: UrokAI
+      - button "Материалы" [ref=e15] [cursor=pointer]:
+        - img [ref=e16]
+        - generic [ref=e18]: Материалы
+      - button "Задания" [ref=e19] [cursor=pointer]:
+        - img [ref=e20]
+        - generic [ref=e22]: Задания
+      - button "Проверка. Работ в очереди — 0" [ref=e23] [cursor=pointer]:
+        - img [ref=e24]
+        - generic [ref=e26]: Проверка
+        - generic [ref=e27]: "0"
+      - button "Классы" [ref=e28] [cursor=pointer]:
+        - img [ref=e29]
+        - generic [ref=e31]: Классы
+  - main [ref=e32]:
+    - group "Действия кабинета" [ref=e33]:
+      - generic [ref=e34]:
+        - button "Поиск" [ref=e35] [cursor=pointer]:
+          - img [ref=e36]
+        - button "Уведомления" [ref=e39] [cursor=pointer]:
+          - img [ref=e40]
+        - button "Профиль · Анна Соколова" [ref=e42] [cursor=pointer]: АС
+        - button "Выйти" [ref=e43] [cursor=pointer]:
+          - img [ref=e44]
+    - generic [ref=e47]:
+      - generic [ref=e49]:
+        - heading "Материалы" [level=1] [ref=e50]
+        - paragraph [ref=e51]: Ваши учебные разработки и файлы
+      - generic [ref=e52]:
+        - generic [ref=e53]:
+          - img [ref=e54]
+          - searchbox "Найти материал" [ref=e56]
+        - combobox "Сортировка материалов" [ref=e59] [cursor=pointer]:
+          - img [ref=e60]
+          - generic [ref=e62]: По дате
+          - img [ref=e64]
+        - group "Вид списка" [ref=e66]:
+          - button "Список" [pressed] [ref=e67] [cursor=pointer]:
+            - img [ref=e68]
+          - button "Плитка" [ref=e70] [cursor=pointer]:
+            - img [ref=e71]
+      - generic [ref=e73]:
+        - navigation "Разделы материалов" [ref=e74]:
+          - button "Все материалы 25" [ref=e75] [cursor=pointer]:
+            - img [ref=e76]
+            - generic [ref=e78]: Все материалы
+            - generic [ref=e79]: "25"
+          - button "Уроки" [ref=e80] [cursor=pointer]:
+            - img [ref=e81]
+            - generic [ref=e83]: Уроки
+          - button "Презентации" [ref=e84] [cursor=pointer]:
+            - img [ref=e85]
+            - generic [ref=e87]: Презентации
+          - button "Рабочие листы" [ref=e88] [cursor=pointer]:
+            - img [ref=e89]
+            - generic [ref=e91]: Рабочие листы
+          - button "Тесты" [ref=e92] [cursor=pointer]:
+            - img [ref=e93]
+            - generic [ref=e95]: Тесты
+          - button "Другое" [ref=e96] [cursor=pointer]:
+            - img [ref=e97]
+            - generic [ref=e99]: Другое
+        - table [ref=e100]:
+          - rowgroup [ref=e101]:
+            - row "Название Предмет Класс Дата ↓ Действия" [ref=e102]:
+              - columnheader "Название" [ref=e103]
+              - columnheader "Предмет" [ref=e104]
+              - columnheader "Класс" [ref=e105]
+              - columnheader "Дата ↓" [ref=e106]:
+                - button "Дата ↓" [ref=e107] [cursor=pointer]
+              - columnheader "Действия" [ref=e108]:
+                - generic [ref=e109]: Действия
+          - rowgroup [ref=e110]:
+            - row "Литература, 8В Литература 8В 20 нояб. Действия для Литература, 8В" [ref=e111]:
+              - cell "Литература, 8В" [ref=e112]:
+                - button "Литература, 8В" [ref=e113] [cursor=pointer]:
+                  - img [ref=e115]
+                  - strong [ref=e117]: Литература, 8В
+              - cell "Литература" [ref=e118]
+              - cell "8В" [ref=e119]
+              - cell "20 нояб." [ref=e120]:
+                - time [ref=e121]: 20 нояб.
+              - cell "Действия для Литература, 8В" [ref=e122]:
+                - button "Действия для Литература, 8В" [ref=e123] [cursor=pointer]:
+                  - img [ref=e124]
+            - row "Чтение, 2А Литературное чтение 2А 20 нояб. Действия для Чтение, 2А" [ref=e125]:
+              - cell "Чтение, 2А" [ref=e126]:
+                - button "Чтение, 2А" [ref=e127] [cursor=pointer]:
+                  - img [ref=e129]
+                  - strong [ref=e131]: Чтение, 2А
+              - cell "Литературное чтение" [ref=e132]
+              - cell "2А" [ref=e133]
+              - cell "20 нояб." [ref=e134]:
+                - time [ref=e135]: 20 нояб.
+              - cell "Действия для Чтение, 2А" [ref=e136]:
+                - button "Действия для Чтение, 2А" [ref=e137] [cursor=pointer]:
+                  - img [ref=e138]
+            - row "Окружающий мир, 4А Окружающий мир 4А 20 нояб. Действия для Окружающий мир, 4А" [ref=e139]:
+              - cell "Окружающий мир, 4А" [ref=e140]:
+                - button "Окружающий мир, 4А" [ref=e141] [cursor=pointer]:
+                  - img [ref=e143]
+                  - strong [ref=e145]: Окружающий мир, 4А
+              - cell "Окружающий мир" [ref=e146]
+              - cell "4А" [ref=e147]
+              - cell "20 нояб." [ref=e148]:
+                - time [ref=e149]: 20 нояб.
+              - cell "Действия для Окружающий мир, 4А" [ref=e150]:
+                - button "Действия для Окружающий мир, 4А" [ref=e151] [cursor=pointer]:
+                  - img [ref=e152]
+            - row "Математика, 2А Математика 2А 20 нояб. Действия для Математика, 2А" [ref=e153]:
+              - cell "Математика, 2А" [ref=e154]:
+                - button "Математика, 2А" [ref=e155] [cursor=pointer]:
+                  - img [ref=e157]
+                  - strong [ref=e159]: Математика, 2А
+              - cell "Математика" [ref=e160]
+              - cell "2А" [ref=e161]
+              - cell "20 нояб." [ref=e162]:
+                - time [ref=e163]: 20 нояб.
+              - cell "Действия для Математика, 2А" [ref=e164]:
+                - button "Действия для Математика, 2А" [ref=e165] [cursor=pointer]:
+                  - img [ref=e166]
+            - row "Тест. Природа и рукотворный мир Окружающий мир 2А 20 нояб. Действия для Природа и рукотворный мир" [ref=e167]:
+              - cell "Тест. Природа и рукотворный мир" [ref=e168]:
+                - button "Тест. Природа и рукотворный мир" [ref=e169] [cursor=pointer]:
+                  - img [ref=e171]
+                  - strong [ref=e173]: Тест. Природа и рукотворный мир
+              - cell "Окружающий мир" [ref=e174]
+              - cell "2А" [ref=e175]
+              - cell "20 нояб." [ref=e176]:
+                - time [ref=e177]: 20 нояб.
+              - cell "Действия для Природа и рукотворный мир" [ref=e178]:
+                - button "Действия для Природа и рукотворный мир" [ref=e179] [cursor=pointer]:
+                  - img [ref=e180]
+            - row "Диктант Русский язык 2А 20 нояб. Действия для Диктант" [ref=e181]:
+              - cell "Диктант" [ref=e182]:
+                - button "Диктант" [ref=e183] [cursor=pointer]:
+                  - img [ref=e185]
+                  - strong [ref=e187]: Диктант
+              - cell "Русский язык" [ref=e188]
+              - cell "2А" [ref=e189]
+              - cell "20 нояб." [ref=e190]:
+                - time [ref=e191]: 20 нояб.
+              - cell "Действия для Диктант" [ref=e192]:
+                - button "Действия для Диктант" [ref=e193] [cursor=pointer]:
+                  - img [ref=e194]
+            - row "Тест. Явления природы Окружающий мир 2Б 20 нояб. Действия для Явления природы" [ref=e195]:
+              - cell "Тест. Явления природы" [ref=e196]:
+                - button "Тест. Явления природы" [ref=e197] [cursor=pointer]:
+                  - img [ref=e199]
+                  - strong [ref=e201]: Тест. Явления природы
+              - cell "Окружающий мир" [ref=e202]
+              - cell "2Б" [ref=e203]
+              - cell "20 нояб." [ref=e204]:
+                - time [ref=e205]: 20 нояб.
+              - cell "Действия для Явления природы" [ref=e206]:
+                - button "Действия для Явления природы" [ref=e207] [cursor=pointer]:
+                  - img [ref=e208]
+            - row "Нумерация многозначных чисел Математика 4А 20 нояб. Действия для Нумерация многозначных чисел" [ref=e209]:
+              - cell "Нумерация многозначных чисел" [ref=e210]:
+                - button "Нумерация многозначных чисел" [ref=e211] [cursor=pointer]:
+                  - img [ref=e213]
+                  - strong [ref=e215]: Нумерация многозначных чисел
+              - cell "Математика" [ref=e216]
+              - cell "4А" [ref=e217]
+              - cell "20 нояб." [ref=e218]:
+                - time [ref=e219]: 20 нояб.
+              - cell "Действия для Нумерация многозначных чисел" [ref=e220]:
+                - button "Действия для Нумерация многозначных чисел" [ref=e221] [cursor=pointer]:
+                  - img [ref=e222]
+            - row "Словарный диктант Русский язык 4А 20 нояб. Действия для Словарный диктант" [ref=e223]:
+              - cell "Словарный диктант" [ref=e224]:
+                - button "Словарный диктант" [ref=e225] [cursor=pointer]:
+                  - img [ref=e227]
+                  - strong [ref=e229]: Словарный диктант
+              - cell "Русский язык" [ref=e230]
+              - cell "4А" [ref=e231]
+              - cell "20 нояб." [ref=e232]:
+                - time [ref=e233]: 20 нояб.
+              - cell "Действия для Словарный диктант" [ref=e234]:
+                - button "Действия для Словарный диктант" [ref=e235] [cursor=pointer]:
+                  - img [ref=e236]
+            - row "Деформированные предложения Русский язык 2Б 20 нояб. Действия для Деформированные предложения" [ref=e237]:
+              - cell "Деформированные предложения" [ref=e238]:
+                - button "Деформированные предложения" [ref=e239] [cursor=pointer]:
+                  - img [ref=e241]
+                  - strong [ref=e243]: Деформированные предложения
+              - cell "Русский язык" [ref=e244]
+              - cell "2Б" [ref=e245]
+              - cell "20 нояб." [ref=e246]:
+                - time [ref=e247]: 20 нояб.
+              - cell "Действия для Деформированные предложения" [ref=e248]:
+                - button "Действия для Деформированные предложения" [ref=e249] [cursor=pointer]:
+                  - img [ref=e250]
+            - row "Рабочий лист. Числовые выражения Математика 2Б 20 нояб. Действия для Числовые выражения" [ref=e251]:
+              - cell "Рабочий лист. Числовые выражения" [ref=e252]:
+                - button "Рабочий лист. Числовые выражения" [ref=e253] [cursor=pointer]:
+                  - img [ref=e255]
+                  - strong [ref=e257]: Рабочий лист. Числовые выражения
+              - cell "Математика" [ref=e258]
+              - cell "2Б" [ref=e259]
+              - cell "20 нояб." [ref=e260]:
+                - time [ref=e261]: 20 нояб.
+              - cell "Действия для Числовые выражения" [ref=e262]:
+                - button "Действия для Числовые выражения" [ref=e263] [cursor=pointer]:
+                  - img [ref=e264]
+            - row "Родной язык, 5В Родной язык 5В 20 нояб. Действия для Родной язык, 5В" [ref=e265]:
+              - cell "Родной язык, 5В" [ref=e266]:
+                - button "Родной язык, 5В" [ref=e267] [cursor=pointer]:
+                  - img [ref=e269]
+                  - strong [ref=e271]: Родной язык, 5В
+              - cell "Родной язык" [ref=e272]
+              - cell "5В" [ref=e273]
+              - cell "20 нояб." [ref=e274]:
+                - time [ref=e275]: 20 нояб.
+              - cell "Действия для Родной язык, 5В" [ref=e276]:
+                - button "Действия для Родной язык, 5В" [ref=e277] [cursor=pointer]:
+                  - img [ref=e278]

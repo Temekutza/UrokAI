@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-11-21T04:06:17.102Z",
+  "pipeline": "browser canvas, max side 2800px, adaptive JPEG quality 0.82–0.90",
+  "samples": [
+    {
+      "name": "work-1.jpg",
+      "sourceBytes": 115009,
+      "uploadedBytes": 120470,
+      "reductionPercent": -4.7,
+      "width": 960,
+      "height": 698,
+      "qualityWarnings": [
+        "Низкое разрешение — мелкий текст может читаться хуже"
+      ]
+    },
+    {
+      "name": "work-2.jpg",
+      "sourceBytes": 114192,
+      "uploadedBytes": 112120,
+      "reductionPercent": 1.8,
+      "width": 720,
+      "height": 1000,
+      "qualityWarnings": [
+        "Низкое разрешение — мелкий текст может читаться хуже"
+      ]
+    }
+  ],
+  "ocrCompared": false,
+  "note": "OCR quality was not invented: this run validates upload geometry and visible demo scans only."
+}

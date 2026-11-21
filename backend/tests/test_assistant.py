@@ -18,6 +18,25 @@ def test_assistant_proxies_ai(monkeypatch) -> None:
     assert response.json()["items"] == ["Сравните 1/2 и 1/3"]
 
 
+def test_assistant_forwards_tool(monkeypatch) -> None:
+    def fake_complete(prompt: str, context: str | None = None, **kwargs) -> dict[str, object]:
+        assert kwargs["tool"] == "lesson"
+        return {
+            "title": "План урока",
+            "items": ["Сравнить дроби"],
+            "provider": "local",
+            "tool": "lesson",
+            "sections": [{"title": "Цель", "items": ["Сравнить дроби"]}],
+            "slides": [],
+        }
+
+    monkeypatch.setattr(assistant_route, "complete", fake_complete)
+    response = client.post("/assistant", json={"prompt": "урок про дроби", "tool": "lesson"})
+    assert response.status_code == 200
+    assert response.json()["tool"] == "lesson"
+    assert response.json()["sections"][0]["title"] == "Цель"
+
+
 def test_assistant_reports_ai_down(monkeypatch) -> None:
     def broken(prompt: str, context: str | None = None, **kwargs) -> dict[str, object]:
         raise RuntimeError("down")

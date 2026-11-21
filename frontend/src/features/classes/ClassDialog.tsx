@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { OutlineIcon } from '../../shared/OutlineIcon';
+import { SelectField } from '../../shared/SelectField';
+import { VoiceField } from '../../shared/VoiceButton';
 import type { ReviewWork } from '../review/types';
-import { formatTaskDate } from '../tasks/taskDates';
 import type { TaskAssignment } from '../tasks/types';
 import { ImportStudentsForm } from './ImportStudentsForm';
-import { classAttendance, cleanStudentName, formatActivity, studentName, validStudentName } from './studentData';
+import { cleanStudentName, studentName, validStudentName } from './studentData';
 import { StudentAvatar } from './StudentAvatar';
 import type { ClassStudent, StudentDetails, StudentName } from './types';
 import styles from './ClassPage.module.css';
@@ -26,8 +27,17 @@ interface Props {
   onImport: (names: StudentName[]) => string | void;
   onArchive: (id: string, archived: boolean) => void;
   onReview: (id: string) => void;
-  onTasks: () => void;
+  onReviewStudent: (studentName: string) => void;
 }
+
+const workCompletion = (work: ReviewWork) => {
+  const criteria = work.criteria ?? [];
+  if (criteria.length) {
+    const done = criteria.filter((item) => item.result === 'match' || item.teacherDecision === 'accepted').length;
+    return Math.round(done / criteria.length * 100);
+  }
+  return work.status === 'completed' ? 100 : 0;
+};
 
 const titles = {
   add: 'Добавить ученика',
@@ -39,14 +49,18 @@ const titles = {
   import: 'Добавить список учеников',
 } satisfies Record<ClassDialogState['type'], string>;
 
-export function ClassDialog({ state, students, assignments, subjects, reviews, className, onChange, onClose, onSave, onImport, onArchive, onReview, onTasks }: Props) {
+export function ClassDialog({ state, students, assignments, subjects, reviews, className, onChange, onClose, onSave, onImport, onArchive, onReview, onReviewStudent }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const student = 'id' in state ? students.find(({ id }) => id === state.id) : undefined;
   const works = student ? reviews.filter(({ id, studentId }) => studentId === student.id || id === student.reviewId) : [];
   const studentSubjects = [...new Set([...subjects, ...assignments.flatMap(({ subject }) => subject ? [subject] : []),
     ...works.flatMap(({ subject }) => subject ? [subject] : [])])];
-  const attendance = student ? classAttendance([student]) : null;
-
+  const [subject, setSubject] = useState('');
+  useEffect(() => { setSubject(studentSubjects[0] ?? ''); }, [student?.id, studentSubjects[0]]);
+  const subjectWorks = works.filter((work) => (work.subject || 'Без предмета') === (subject || studentSubjects[0] || 'Без предмета'));
+  const subjectProgress = subjectWorks.length
+    ? Math.round(subjectWorks.reduce((sum, work) => sum + workCompletion(work), 0) / subjectWorks.length)
+    : 0;
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -66,7 +80,7 @@ export function ClassDialog({ state, students, assignments, subjects, reviews, c
   const openReview = (id: string) => { close(); onReview(id); };
 
   return (
-    <dialog ref={ref} className={styles.dialog} aria-labelledby="class-dialog-title"
+    <dialog ref={ref} className={styles.dialog} data-screen={state.type === 'details' || undefined} aria-labelledby="class-dialog-title"
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div className={styles.dialog__body}>
@@ -84,41 +98,25 @@ export function ClassDialog({ state, students, assignments, subjects, reviews, c
                 {...(student.photoIndex === undefined ? {} : { photoIndex: student.photoIndex })} />
               <div><strong>{studentName(student)}</strong><p>{className}{student.archived && ' · В архиве'}</p></div>
             </div>
-            <dl className={styles.dialog__metrics}>
-              <div><dt>Прогресс</dt><dd>{student.progress}%</dd></div>
-              <div><dt>Работ на проверке</dt><dd>{student.pending}</dd></div>
-              <div><dt>Выполнено</dt><dd>{student.completed}</dd></div>
-              <div><dt>Посещаемость</dt><dd>{attendance === null ? 'Пока нет данных' : `${attendance}% · ${student.present} из ${student.lessons} уроков`}</dd></div>
-              <div><dt>Последняя активность</dt><dd>{formatActivity(student.lastActivity)}</dd></div>
-            </dl>
+            <button className={styles.dialog__review} type="button" onClick={() => { close(); onReviewStudent(studentName(student)); }}>
+              Работы на проверке <b>{student.pending}</b>
+            </button>
+            <SelectField label="Предмет" value={subject || studentSubjects[0] || ''} onChange={setSubject}
+              placeholder="Нет предметов"
+              options={(studentSubjects.length ? studentSubjects : ['Без предмета']).map((name) => ({ value: name, label: name }))} />
             <section className={styles.dialog__section}>
-              <h3>Предметы</h3>
-              <p>{studentSubjects.join(' · ') || 'Предметы ещё не назначены.'}</p>
-            </section>
-            <section className={styles.dialog__section}>
-              <h3>Работы ученика</h3>
-              {works.length ? <div className={styles.dialog__list}>
-                {works.map((work) => <button key={work.id} type="button" onClick={() => openReview(work.id)}>
-                  <span>{work.title}<small>{[work.subject, work.status === 'pending' ? 'На проверке'
-                    : work.status === 'recheck' ? 'На перепроверке' : `Оценка ${work.grade ?? '—'}`].filter(Boolean).join(' · ')}</small></span>
-                  <OutlineIcon name="chevron" size={18} />
+              <h3>Работы</h3>
+              {subjectWorks.length ? <div className={styles.dialog__list}>
+                {subjectWorks.map((work) => <button key={work.id} type="button" onClick={() => openReview(work.id)}>
+                  <span><strong>{work.title}</strong><small>Выполнение {workCompletion(work)}%</small></span>
+                  <em>{work.grade == null ? 'Нет оценки' : `Оценка ${work.grade}`}</em>
                 </button>)}
-              </div> : <p>В журнале пока нет работ ученика.</p>}
+              </div> : <p>По этому предмету работ пока нет.</p>}
             </section>
             <section className={styles.dialog__section}>
-              <h3>Задания класса</h3>
-              {assignments.length ? <ul>
-                {assignments.map((task) => {
-                  const submission = works.find(({ assignmentId }) => assignmentId === task.id);
-                  const status = submission?.status === 'completed' ? 'Проверено' : submission?.status === 'recheck' ? 'На перепроверке' : submission ? 'Сдано' : 'Ожидается';
-                  return <li key={task.id}><strong>{task.title}</strong><small>{[task.subject, task.dueDate && formatTaskDate(task.dueDate), status].filter(Boolean).join(' · ')}</small></li>;
-                })}
-              </ul> : <p>Заданий пока нет.</p>}
+              <h3>Прогресс по предмету</h3>
+              <p className={styles.dialog__progress}><progress max={100} value={subjectProgress} /> <b>{subjectProgress}%</b></p>
             </section>
-            <div className={styles.dialog__buttons}>
-              <button type="button" data-start onClick={() => onChange({ type: 'edit', id: student.id })}>Редактировать данные</button>
-              <button type="button" onClick={() => { close(); onTasks(); }}>К заданиям класса</button>
-            </div>
           </>
         )}
         {state.type === 'actions' && student && (
@@ -156,7 +154,6 @@ function StudentForm({ student, onSave, onCancel }: {
 }) {
   const [name, setName] = useState<StudentName>({ firstName: student?.firstName ?? '', lastName: student?.lastName ?? '' });
   const [errors, setErrors] = useState<Partial<StudentName>>({});
-  const [attendanceError, setAttendanceError] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const clean = { firstName: '', lastName: '' };
@@ -173,14 +170,7 @@ function StudentForm({ student, onSave, onCancel }: {
       if (input instanceof HTMLInputElement) input.focus();
       return;
     }
-    const data = new FormData(event.currentTarget);
-    const present = Number(data.get('present') ?? 0);
-    const lessons = Number(data.get('lessons') ?? 0);
-    if (!Number.isInteger(present) || !Number.isInteger(lessons) || present < 0 || lessons > 999 || present > lessons) {
-      setAttendanceError('Укажите целые числа от 0 до 999. Посещённых уроков должно быть не больше проведённых.');
-      return;
-    }
-    onSave({ ...clean, present, lessons });
+    onSave(clean);
   };
 
   return (
@@ -188,21 +178,18 @@ function StudentForm({ student, onSave, onCancel }: {
       {nameFields.map(({ key, label, autocomplete }, index) => (
         <div className={styles.dialog__field} key={key}>
           <label htmlFor={`student-field-${key}`}>{label}</label>
-          <input id={`student-field-${key}`} data-start={index === 0 ? '' : undefined} name={key} value={name[key]} required maxLength={64} autoComplete={autocomplete}
-            aria-invalid={errors[key] ? true : undefined} aria-describedby={errors[key] ? `student-error-${key}` : undefined}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setName((current) => ({ ...current, [key]: value }));
-              if (errors[key]) setErrors((current) => ({ ...current, [key]: '' }));
-            }} />
+          <VoiceField>
+            <input id={`student-field-${key}`} data-start={index === 0 ? '' : undefined} name={key} value={name[key]} required maxLength={64} autoComplete={autocomplete}
+              aria-invalid={errors[key] ? true : undefined} aria-describedby={errors[key] ? `student-error-${key}` : undefined}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setName((current) => ({ ...current, [key]: value }));
+                if (errors[key]) setErrors((current) => ({ ...current, [key]: '' }));
+              }} />
+          </VoiceField>
           {errors[key] && <span id={`student-error-${key}`} role="alert">{errors[key]}</span>}
         </div>
       ))}
-      <div className={styles.dialog__attendance}>
-        <label>Посещено уроков<input type="number" name="present" min={0} max={999} defaultValue={student?.present ?? 0} /></label>
-        <label>Проведено уроков<input type="number" name="lessons" min={0} max={999} defaultValue={student?.lessons ?? 0} /></label>
-      </div>
-      {attendanceError && <p role="alert">{attendanceError}</p>}
       <div className={styles.dialog__buttons}>
         <button type="button" onClick={onCancel}>Отмена</button>
         <button className={styles.primary} type="submit">{student ? 'Сохранить' : 'Добавить'}</button>

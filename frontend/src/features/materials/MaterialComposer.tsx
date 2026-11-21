@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createId } from '../../shared/createId';
+import { SelectField } from '../../shared/SelectField';
 import { OutlineIcon, type OutlineName } from '../../shared/OutlineIcon';
+import { VoiceField } from '../../shared/VoiceButton';
 import { subjectsFor } from '../sections/school';
 import { useWorkspace } from '../sections/workspaceStore';
 import {
   adaptationDifficulties, adaptationInstructionLimit, adaptationQuestionCounts,
   type AdaptationDifficulty, type AdaptationInput, type AdaptationQuestionCount, type AdaptationResult, type AdaptationType,
 } from './adaptation';
-import { canAdaptMaterial, withMaterialContent } from './catalog';
+import { canAdaptMaterial, librarySourceText, withMaterialContent } from './catalog';
 import { commitMaterialCatalog } from './catalogStorage';
 import { cleanMaterialContent, MaterialContentEditor } from './MaterialContentEditor';
 import { requestAdaptation } from './requestAdaptation';
@@ -55,6 +57,7 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
   const continueButton = useRef<HTMLButtonElement>(null);
   const controller = useRef<AbortController | null>(null);
   const saving = useRef(false);
+  const savedId = useRef<string | undefined>(undefined);
   const id = useId();
   const phase = result ? 'result' : type ? 'settings' : 'choice';
   const displayTitle = discard ? 'Закрыть редактор?' : phase === 'result' ? 'Проверьте материал' : phase === 'settings' && type
@@ -93,7 +96,7 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
     const name = topic.trim();
     if (intent === 'topic' && !name) { setError('Введите тему материала.'); return; }
     const source: AdaptationInput['source'] | undefined = intent === 'topic' ? { kind: 'topic', topic: name }
-      : initial && { kind: 'library', materialId: initial.id, title: initial.title, description: initial.description, ...(initial.file ? { file: initial.file } : {}) };
+      : initial && { kind: 'library', materialId: initial.id, title: initial.title, description: librarySourceText(initial), ...(initial.file ? { file: initial.file } : {}) };
     if (!source || disabledSource) { setError('Исходный материал недоступен. Откройте другой файл.'); return; }
     const request = new AbortController();
     controller.current = request;
@@ -104,7 +107,12 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
         source, classId, subject, type, length: 'standard', withAnswers: type !== 'lesson' && withAnswers, withCriteria,
         instruction: instruction.trim(), ...(type !== 'lesson' ? { questionCount: count, difficulty } : {}),
       }, request.signal);
-      if (!request.signal.aborted) setResult(artifact);
+      if (!request.signal.aborted) {
+        setResult(artifact);
+        const itemId = savedId.current ?? createId();
+        savedId.current = itemId;
+        await publishGenerated(itemId, artifact);
+      }
     } catch (cause) {
       if (!request.signal.aborted) setError(cause instanceof TypeError ? 'Не удалось связаться с сервисом. Попробуйте ещё раз.'
         : cause instanceof Error ? cause.message : 'Не удалось подготовить материал.');
@@ -114,6 +122,18 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
     }
   };
 
+  const publishGenerated = async (itemId: string, content: AdaptationResult) => {
+    await commitMaterialCatalog((catalog) => {
+      const inheritedFolder = catalog.folders.some(({ id }) => id === initial?.folderId) ? initial?.folderId ?? null : null;
+      const newItem: Material = {
+        id: itemId, title: content.title, type: type ?? 'lesson', format: type === 'test' ? 'test' : 'document',
+        className, subject, folderId: inheritedFolder, modifiedAt: Date.now(), bytes: 0, description: '',
+        ...(initial ? { sourceId: initial.id } : {}),
+        ...(type === 'test' || type === 'worksheet' ? { use: 'classroom' as const } : {}),
+      };
+      return { ...catalog, items: [withMaterialContent(newItem, content), ...catalog.items.filter(({ id }) => id !== itemId)] };
+    });
+  };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!result || !type || saving.current) return;
@@ -122,17 +142,9 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
     setError('');
     try {
       const content = cleanMaterialContent(result);
-      const itemId = createId();
-      await commitMaterialCatalog((catalog) => {
-        const inheritedFolder = catalog.folders.some(({ id }) => id === initial?.folderId) ? initial?.folderId ?? null : null;
-        const newItem: Material = {
-          id: itemId, title: content.title, type, format: type === 'test' ? 'test' : 'document',
-          className, subject, folderId: inheritedFolder, modifiedAt: Date.now(), bytes: 0, description: '',
-          ...(initial ? { sourceId: initial.id } : {}),
-          ...(type === 'test' || type === 'worksheet' ? { use: 'classroom' as const } : {}),
-        };
-        return { ...catalog, items: [withMaterialContent(newItem, content), ...catalog.items] };
-      });
+      const itemId = savedId.current ?? createId();
+      savedId.current = itemId;
+      await publishGenerated(itemId, content);
       modal.current?.close();
       onSaved(itemId);
     } catch (cause) {
@@ -167,29 +179,24 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
         </div>}
         {phase === 'settings' && type && <form className={styles.modal__form} onSubmit={(event) => void generate(event)} aria-busy={busy === 'generating'}>
           <fieldset className={styles.composer__fields} disabled={!!busy}>
-            {intent === 'topic' && <label>Тема<input required maxLength={180} value={topic} onChange={(event) => setTopic(event.target.value)} /></label>}
+            {intent === 'topic' && <label>Тема<VoiceField><input required maxLength={180} value={topic} onChange={(event) => setTopic(event.target.value)} /></VoiceField></label>}
             <div className={styles.modal__fields}>
-              <label>Класс<select value={classId} onChange={(event) => changeClass(event.target.value)}>
-                <option value="">Без класса</option>{[...classes].sort((first, second) => first.name.localeCompare(second.name, 'ru', { numeric: true }))
-                  .map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select></label>
-              <label>Предмет<select value={subject} onChange={(event) => setSubject(event.target.value)}>
-                <option value="">Без предмета</option>{alternatives.map((name) => <option key={name}>{name}</option>)}
-              </select></label>
+              <SelectField label="Класс" value={classId} onChange={changeClass} placeholder="Без класса"
+                options={[{ value: '', label: 'Без класса' }, ...[...classes].sort((first, second) => first.name.localeCompare(second.name, 'ru', { numeric: true }))
+                  .map(({ id, name }) => ({ value: id, label: name }))]} />
+              <SelectField label="Предмет" value={subject} onChange={setSubject} placeholder="Без предмета"
+                options={[{ value: '', label: 'Без предмета' }, ...alternatives.map((name) => ({ value: name, label: name }))]} />
             </div>
             {type !== 'lesson' && <div className={styles.modal__fields}>
-              <label>{type === 'worksheet' ? 'Количество заданий' : 'Количество вопросов'}
-                <select value={count} onChange={(event) => setCount(Number(event.target.value) as AdaptationQuestionCount)}>
-                  {adaptationQuestionCounts.map((value) => <option key={value}>{value}</option>)}
-                </select>
-              </label>
-              <label>Сложность<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as AdaptationDifficulty)}>
-                {Object.entries(adaptationDifficulties).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>
+              <SelectField label={type === 'worksheet' ? 'Количество заданий' : 'Количество вопросов'} value={String(count)}
+                onChange={(value) => setCount(Number(value) as AdaptationQuestionCount)}
+                options={adaptationQuestionCounts.map((value) => ({ value: String(value), label: String(value) }))} />
+              <SelectField label="Сложность" value={difficulty} onChange={(value) => setDifficulty(value as AdaptationDifficulty)}
+                options={Object.entries(adaptationDifficulties).map(([value, label]) => ({ value, label }))} />
             </div>}
             <details className={styles.composer__details}>
               <summary>Дополнительные настройки</summary>
-              <label>Пожелания<textarea rows={3} maxLength={adaptationInstructionLimit} value={instruction} onChange={(event) => setInstruction(event.target.value)} /></label>
+              <label>Пожелания<VoiceField><textarea rows={3} maxLength={adaptationInstructionLimit} value={instruction} onChange={(event) => setInstruction(event.target.value)} /></VoiceField></label>
               {type !== 'lesson' && <label><input type="checkbox" checked={withAnswers} onChange={(event) => setWithAnswers(event.target.checked)} />Добавить ответы</label>}
               <label><input type="checkbox" checked={withCriteria} onChange={(event) => setWithCriteria(event.target.checked)} />Добавить критерии оценивания</label>
             </details>
@@ -207,7 +214,7 @@ export function MaterialComposer({ intent, materialId, onClose, onSaved }: {
           <p className={styles.composer__notice}>{result.notice ?? 'Черновик создан автоматически. Проверьте формулировки и ответы.'}</p>
           <fieldset className={styles.composer__fields} disabled={!!busy}><MaterialContentEditor value={result} onChange={setResult} /></fieldset>
           {error && <p role="alert">{error}</p>}
-          <div className={styles.composer__editorFooter}><button type="submit" disabled={!!busy}>{busy ? 'Сохраняем…' : 'Сохранить в библиотеку'}</button></div>
+          <div className={styles.composer__editorFooter}><button type="submit" disabled={!!busy}>{busy ? 'Сохраняем…' : 'Уже в материалах · открыть'}</button></div>
         </form>}
       </>}
     </div>

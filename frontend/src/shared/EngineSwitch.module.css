@@ -1,0 +1,28 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #d9d0ea;
+  border-radius: 999px;
+  background: #f7f4fb;
+}
+
+.switch button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #4a4460;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.switch button[aria-pressed='true'] {
+  background: #6a45c0;
+  color: #fff;
+}
+
+.switch button:hover:not([aria-pressed='true']) {
+  background: #efeaf8;
+}

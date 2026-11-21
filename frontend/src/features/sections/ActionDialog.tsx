@@ -7,10 +7,9 @@ import styles from './sections.module.css';
 
 const titles: Record<DialogAction, string> = {
   'search': 'Поиск',
-  'profile': 'Профиль',
   'lesson': drafts.lesson.title,
   'upload': 'Загрузить материалы',
-  'receive-work': 'Поступление работы',
+  'receive-work': 'Загрузить работу ученика',
   'review-metrics': 'Метрики ИИ',
   'add-reminder': 'Новое напоминание',
   'resume-lesson': drafts['resume-lesson'].title,
@@ -24,6 +23,7 @@ const titles: Record<DialogAction, string> = {
 interface Props {
   action: DialogAction;
   itemId: string | undefined;
+  seed?: { title: string; description: string } | undefined;
   onClose: () => void;
   onNavigate: (page: Page) => void;
   onAction: (action: DashboardAction, itemId?: string) => void;
@@ -32,7 +32,7 @@ interface Props {
   onReview: (id: string) => void;
 }
 
-export const ActionDialog = memo(function ActionDialog({ action, itemId, onClose, onNavigate, onAction, onAssistantPrompt, onClass, onReview }: Props) {
+export const ActionDialog = memo(function ActionDialog({ action, itemId, seed, onClose, onNavigate, onAction, onAssistantPrompt, onClass, onReview }: Props) {
   const { plans } = useWorkspace();
   const reminder = action === 'reminder' && plans.find(({ id, kind }) => kind === 'reminder' && id === (itemId ?? drafts.reminder.id));
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,7 +90,7 @@ export const ActionDialog = memo(function ActionDialog({ action, itemId, onClose
             Закрыть
           </button>
         </header>
-        <DialogContent key={`${action}-${itemId ?? ''}`} action={action} itemId={itemId} onDone={navigate} onClose={close}
+        <DialogContent key={`${action}-${itemId ?? ''}-${seed?.title ?? ''}`} action={action} itemId={itemId} seed={seed} onDone={navigate} onClose={close}
           onAction={onAction} onPrompt={sendPrompt} onClass={openClass} onReview={openReview} onBusy={setBusy} />
       </div>
     </dialog>

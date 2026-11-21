@@ -14,6 +14,7 @@ def complete(
     criterion: str | None = None,
     examples: list[str] | None = None,
     exercises: list[str] | None = None,
+    tool: str | None = None,
 ) -> dict[str, object]:
     base = os.environ.get("AI_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
     payload = {
@@ -25,6 +26,7 @@ def complete(
         "criterion": criterion,
         "examples": examples,
         "exercises": exercises,
+        "tool": tool,
     }
     with httpx.Client(timeout=300) as client:
         response = client.post(f"{base}/v1/assist", json=payload)
@@ -37,4 +39,14 @@ def complete(
     }
     if body.get("steps"):
         result["steps"] = body["steps"]
+    if isinstance(body.get("text"), str):
+        result["text"] = body["text"]
+    if isinstance(body.get("tool"), str):
+        result["tool"] = body["tool"]
+    if isinstance(body.get("sections"), list):
+        result["sections"] = body["sections"]
+    if isinstance(body.get("slides"), list):
+        result["slides"] = body["slides"]
+    if isinstance(body.get("notice"), str) and body["notice"].strip():
+        result["notice"] = body["notice"].strip()
     return result

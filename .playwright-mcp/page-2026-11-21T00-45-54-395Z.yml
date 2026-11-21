@@ -1,0 +1,56 @@
+- generic [ref=e3]:
+  - link "Перейти к содержимому" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary [ref=e5]:
+    - button "UrokAI" [ref=e6] [cursor=pointer]: UrokAI
+    - button "Меню" [ref=e10] [cursor=pointer]:
+      - img [ref=e11]
+      - text: Меню
+  - main [ref=e13]:
+    - group "Действия кабинета" [ref=e14]:
+      - generic [ref=e15]:
+        - combobox "Роль" [ref=e17] [cursor=pointer]:
+          - generic [ref=e18]: "Роль:"
+          - generic [ref=e19]: Учитель
+          - img [ref=e21]
+        - button "Уведомления" [ref=e24] [cursor=pointer]:
+          - img [ref=e25]
+        - button "Профиль · Анна Соколова" [ref=e27] [cursor=pointer]: АС
+        - button "Выйти" [ref=e28] [cursor=pointer]:
+          - img [ref=e29]
+    - region "Чем могу помочь сегодня?" [ref=e31]:
+      - paragraph [ref=e32]: Пт, 20 ноября
+      - generic [ref=e33]:
+        - img [ref=e35]
+        - heading "Чем могу помочь сегодня?" [level=1] [ref=e38]
+        - paragraph [ref=e39]:
+          - text: Создавайте материалы, задания, проверяйте работы
+          - text: и экономьте время на рутине.
+        - generic [ref=e40]:
+          - generic [ref=e41]: Запрос
+          - textbox "Запрос" [ref=e42]:
+            - /placeholder: Напишите, что нужно сделать...
+          - generic [ref=e43]:
+            - button "Загрузить материалы" [ref=e44] [cursor=pointer]:
+              - img [ref=e45]
+            - generic [ref=e47]:
+              - button "Голосовой ввод" [ref=e48] [cursor=pointer]:
+                - img [ref=e49]
+              - button "Отправить" [ref=e51] [cursor=pointer]:
+                - img [ref=e52]
+        - group "Быстрые запросы" [ref=e54]:
+          - button "Подготовить урок" [ref=e55] [cursor=pointer]:
+            - img [ref=e56]
+            - text: Подготовить урок
+          - button "Создать тест" [ref=e58] [cursor=pointer]:
+            - img [ref=e59]
+            - text: Создать тест
+          - button "Рабочий лист" [ref=e61] [cursor=pointer]:
+            - img [ref=e62]
+            - text: Рабочий лист
+          - button "Презентация" [ref=e64] [cursor=pointer]:
+            - img [ref=e65]
+            - text: Презентация
+          - button "Другое" [ref=e67] [cursor=pointer]:
+            - img [ref=e68]
+            - text: Другое

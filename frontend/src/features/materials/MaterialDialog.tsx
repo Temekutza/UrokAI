@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createId } from '../../shared/createId';
 import { OutlineIcon } from '../../shared/OutlineIcon';
+import { VoiceField } from '../../shared/VoiceButton';
+import { SelectField } from '../../shared/SelectField';
 import { downloadAttachment } from '../sections/downloadAttachment';
 import { subjects } from '../sections/school';
 import type { Classroom } from '../sections/types';
@@ -237,6 +239,7 @@ export function MaterialDialog({ dialog, catalog, classes, folderId, onOpen, onC
           <MaterialPreview item={item} />
           <div className={styles.modal__footer}>
             {item.file && <button type="button" onClick={() => { if (item.file) downloadAttachment(item.file); }}>Скачать файл</button>}
+            {item.assets?.map((asset) => <a key={asset.id} href={asset.url + '?download=1'}>Скачать {asset.name}</a>)}
             <button type="button" disabled={busy} onClick={() => copy(item.id)}>Создать копию</button>
             {item.content && <button type="button" onClick={() => { show({ kind: 'edit', id: item.id }); setDraft(item.content); }}>Редактировать</button>}
             {item.content && item.type !== 'lesson' && <button type="button" onClick={() => { close(); onUseInTask(item); }}>Использовать в задании</button>}
@@ -245,24 +248,21 @@ export function MaterialDialog({ dialog, catalog, classes, folderId, onOpen, onC
           {error && <p role="alert">{error}</p>}
         </div>}
         {submitForm && <form className={styles.modal__form} key={dialog.kind} onSubmit={submit} aria-busy={busy}>
-          {(folderForm || dialog.kind === 'rename') && <label>Название<input name="name" data-start required maxLength={folderForm ? 60 : 180}
-            defaultValue={dialog.kind === 'rename' ? item?.title : folder?.name} /></label>}
+          {(folderForm || dialog.kind === 'rename') && <label>Название<VoiceField><input name="name" data-start required maxLength={folderForm ? 60 : 180}
+            defaultValue={dialog.kind === 'rename' ? item?.title : folder?.name} /></VoiceField></label>}
           {dialog.kind === 'delete-folder' && <p>Удалить папку «{folder?.name}»? Её файлы останутся в библиотеке без папки.</p>}
           {(dialog.kind === 'delete' || dialog.kind === 'move') && <>
             <p>{dialog.kind === 'delete' ? 'Будут удалены следующие материалы.' : 'Будут перемещены следующие материалы.'}</p>
             <ul>{affected.map(({ id, title }) => <li key={id}>{title}</li>)}</ul>
           </>}
-          {dialog.kind === 'move' && <label>Папка<select name="folder" data-start>
-            <option value="">Без папки</option>{catalog.folders.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select></label>}
+          {dialog.kind === 'move' && <SelectField name="folder" label="Папка" start defaultValue="" placeholder="Без папки"
+            options={[{ value: '', label: 'Без папки' }, ...catalog.folders.map(({ id, name }) => ({ value: id, label: name }))]} />}
           {dialog.kind === 'metadata' && <div className={styles.modal__fields}>
-            <label>Класс<select name="class" data-start defaultValue={item?.className ?? ''}>
-              <option value="">Без класса</option>{[...classes].sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }))
-                .map(({ id, name }) => <option key={id}>{name}</option>)}
-            </select></label>
-            <label>Предмет<select name="subject" defaultValue={item?.subject ?? ''}>
-              <option value="">Без предмета</option>{availableSubjects.map((name) => <option key={name}>{name}</option>)}
-            </select></label>
+            <SelectField name="class" label="Класс" start defaultValue={item?.className ?? ''} placeholder="Без класса"
+              options={[{ value: '', label: 'Без класса' }, ...[...classes].sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }))
+                .map(({ name }) => ({ value: name, label: name }))]} />
+            <SelectField name="subject" label="Предмет" defaultValue={item?.subject ?? ''} placeholder="Без предмета"
+              options={[{ value: '', label: 'Без предмета' }, ...availableSubjects.map((name) => ({ value: name, label: name }))]} />
           </div>}
           {dialog.kind === 'edit' && draft && <MaterialContentEditor value={draft} onChange={setDraft} />}
           {error && <p role="alert">{error}</p>}

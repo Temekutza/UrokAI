@@ -48,9 +48,26 @@ def test_image_goes_to_ocr(monkeypatch) -> None:
     assert result == {"kind": "image", "text": "ответ 5/8", "steps": ["ocr:handwritten"]}
 
 
+def test_unreadable_photo_is_not_graded(monkeypatch) -> None:
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("ocr down")
+
+    monkeypatch.setattr("documents.recognize", fail)
+    monkeypatch.setattr("documents._vision_text", fail)
+    image = BytesIO()
+    Image.new("RGB", (8, 8), "white").save(image, format="PNG")
+    response = client.post(
+        "/v1/documents",
+        files={"file": ("scan.png", image.getvalue(), "image/png")},
+        data={"prompt": "Проверь работу", "provider": "local"},
+    )
+    assert response.status_code == 422
+    assert "NEEDS_HUMAN_REVIEW" in response.json()["detail"]
+
+
 def test_upload_answers_from_document(monkeypatch) -> None:
-    def fake_local(prompt: str) -> dict[str, object]:
-        assert "Дроби" in prompt
+    def fake_local(prompt: str, context: str | None = None) -> dict[str, object]:
+        assert "Дроби" in (context or prompt)
         return {"title": "Вопросы", "items": ["Сравните"], "provider": "local", "steps": []}
 
     monkeypatch.setattr("main.local_assist", fake_local)

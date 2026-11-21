@@ -1,16 +1,16 @@
 import { memo } from 'react';
 import type { Page } from '../app/navigation';
 import { useWorkspace } from '../features/sections/workspaceStore';
+import { taskMastheadDate } from '../features/tasks/taskDates';
 import styles from './Header.module.css';
 
 const titles: Record<Page, string> = {
-  home: 'Доброе утро, Марина',
+  home: 'Доброе утро, а',
   materials: 'Материалы',
   tasks: 'Задания',
   review: 'Проверка работ',
-  classes: 'Классы',
+  classes: 'Ученики',
   assistant: 'ИИ-помощник UrokAI',
-  settings: 'Настройки',
   documents: 'Документооборот',
 };
 
@@ -21,7 +21,7 @@ export const Header = memo(function Header({ page }: { page: Page }) {
   return (
     <header className={isHome ? styles.header_home : styles.header}>
       <div className={styles.header__copy}>
-        {isHome && <p className={styles.header__date}>Пт, 20 ноября</p>}
+        {isHome && <p className={styles.header__date}>{taskMastheadDate}</p>}
         <h1 className={styles.header__title}>{isHome ? `Доброе утро, ${preferences.name}` : titles[page]}</h1>
       </div>
     </header>

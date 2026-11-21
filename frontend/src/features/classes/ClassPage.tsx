@@ -1,6 +1,4 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import type { DashboardAction } from '../../app/navigation';
-import { didacticTypes, type DidacticType } from '../materials/types';
 import type { ReviewWork } from '../review/types';
 import { saveWorkspace, useWorkspace } from '../sections/workspaceStore';
 import { createId } from '../../shared/createId';
@@ -8,16 +6,13 @@ import { subjectsFor } from '../sections/school';
 import { ClassDialog, type ClassDialogState } from './ClassDialog';
 import { ClassSummary } from './ClassSummary';
 import { rosterPageSize, StudentTable } from './StudentTable';
-import { classAttendance, classRoster, findClassStudents, studentNameKey } from './studentData';
+import { classRoster, findClassStudents, studentNameKey } from './studentData';
 import type { ClassStudent, StudentDetails, StudentFilter, StudentName, StudentSort } from './types';
-import { upcomingTasks } from '../tasks/taskDates';
 import styles from './ClassPage.module.css';
 
 interface Props {
-  onAction: (action: DashboardAction) => void;
-  onTasks: (className: string) => void;
-  onMaterials: (className: string, type?: DidacticType) => void;
   onReview: (id: string) => void;
+  onReviewStudent: (studentName: string) => void;
   reviews: readonly ReviewWork[];
   classId: string;
   onClass: (id: string) => void;
@@ -28,17 +23,17 @@ interface Feedback {
   undo?: { id: string; archived: boolean };
 }
 
-export const ClassPage = memo(function ClassPage({ onAction, onReview, reviews, classId, onClass, onTasks, onMaterials }: Props) {
-  const { classes, students, assignments, preferences, materialCatalog } = useWorkspace();
+export const ClassPage = memo(function ClassPage({ onReview, onReviewStudent, reviews, classId, onClass }: Props) {
+  const { classes, students, assignments, preferences } = useWorkspace();
   const current = classes.find(({ id }) => id === classId) ?? classes[0];
   return (
     <>
       <header className={styles.masthead}>
-        <div><h1>Классы</h1><p>Ученики, активность и задания — в одном месте</p></div>
+        <div><h1>Ученики</h1><p>Активность и задания — в одном месте</p></div>
       </header>
       {current && <ClassWorkspace key={current.id} current={current} classes={classes} students={students} assignments={assignments}
-        onAction={onAction} onClass={onClass} onReview={onReview} reviews={reviews} onTasks={onTasks} onMaterials={onMaterials}
-        subjects={subjectsFor(current.name, preferences.subjects).map(({ name }) => name)} materials={materialCatalog.items} />}
+        onClass={onClass} onReview={onReview} onReviewStudent={onReviewStudent} reviews={reviews}
+        subjects={subjectsFor(current.name, preferences.subjects).map(({ name }) => name)} />}
     </>
   );
 });
@@ -47,13 +42,12 @@ type Workspace = ReturnType<typeof useWorkspace>;
 type ClassWorkspaceProps = Omit<Props, 'classId'> & Pick<Workspace, 'classes' | 'students' | 'assignments'> & {
   current: Workspace['classes'][number];
   subjects: string[];
-  materials: Workspace['materialCatalog']['items'];
 };
 
-function ClassWorkspace({ current, classes, students, assignments, onAction, onClass, onReview, reviews, subjects, materials, onTasks, onMaterials }: ClassWorkspaceProps) {
+function ClassWorkspace({ current, classes, students, assignments, onClass, onReview, onReviewStudent, reviews, subjects }: ClassWorkspaceProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StudentFilter>('active');
-  const [sort, setSort] = useState<StudentSort>('activity');
+  const [sort, setSort] = useState<StudentSort>('name');
   const [page, setPage] = useState(0);
   const [dialog, setDialog] = useState<ClassDialogState | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -62,18 +56,12 @@ function ClassWorkspace({ current, classes, students, assignments, onAction, onC
   const active = useMemo(() => roster.filter(({ archived }) => !archived), [roster]);
   const visible = useMemo(() => findClassStudents(roster, query, filter, sort), [roster, query, filter, sort]);
   const classTasks = assignments.filter(({ className, status }) => className === current.name && status !== 'draft');
-  const upcoming = upcomingTasks(classTasks);
-  const classroomMaterials = materials.filter(({ className, use }) => className === current.name && use === 'classroom');
 
   const changeQuery = useCallback((value: string) => { setQuery(value); setPage(0); }, []);
   const changeFilter = useCallback((value: StudentFilter) => { setFilter(value); setPage(0); }, []);
   const changeSort = useCallback((value: StudentSort) => { setSort(value); setPage(0); }, []);
   const reset = useCallback(() => { setQuery(''); setFilter('active'); setPage(0); }, []);
-  const add = useCallback(() => setDialog({ type: 'add' }), []);
-  const addClass = useCallback(() => onAction('add-class'), [onAction]);
-  const openTasks = () => onTasks(current.name);
   const showStudent = useCallback((id: string) => setDialog({ type: 'details', id }), []);
-  const showMenu = useCallback((id: string) => setDialog({ type: 'actions', id }), []);
   const showProgress = useCallback(() => setDialog({ type: 'progress' }), []);
   const showPending = useCallback(() => {
     setQuery('');
@@ -84,7 +72,7 @@ function ClassWorkspace({ current, classes, students, assignments, onAction, onC
 
   const makeStudent = (name: StudentName): ClassStudent => ({
     id: createId(), classId: current.id, ...name, progress: 0, pending: 0, completed: 0,
-    present: 0, lessons: 0, lastActivity: null, joinedAt: Date.now(), archived: false,
+    lastActivity: null, joinedAt: Date.now(), archived: false,
   });
 
   const saveStudent = (details: StudentDetails, id?: string) => {
@@ -105,7 +93,7 @@ function ClassWorkspace({ current, classes, students, assignments, onAction, onC
     const student = { ...makeStudent(details), ...details };
     saveWorkspace((workspace) => ({ ...workspace, students: [student, ...workspace.students] }));
     reset();
-    setSort('newest');
+    setSort('name');
     setFeedback({ message: 'Ученик добавлен в класс.' });
   };
 
@@ -120,7 +108,7 @@ function ClassWorkspace({ current, classes, students, assignments, onAction, onC
     if (!fresh.length) return 'Все ученики из списка уже есть в классе.';
     saveWorkspace((workspace) => ({ ...workspace, students: [...fresh.map(makeStudent), ...workspace.students] }));
     reset();
-    setSort('newest');
+    setSort('name');
     setDialog(null);
     const skipped = names.length - fresh.length;
     setFeedback({ message: `Добавлено учеников — ${fresh.length}.${skipped ? ` Пропущено совпадений — ${skipped}.` : ''}` });
@@ -145,33 +133,20 @@ function ClassWorkspace({ current, classes, students, assignments, onAction, onC
     <>
       <ClassSummary current={current} classes={classes} count={active.length}
         pending={active.reduce((sum, student) => sum + student.pending, 0)}
-        newTasks={upcoming.length} attendance={classAttendance(active)}
-        onClass={onClass} onAddClass={addClass} onAddStudent={add} onPending={showPending} onAssignments={openTasks} />
+        onClass={onClass} onPending={showPending} />
       {feedback && <div className={styles.feedback}>
         <span role="status">{feedback.message}</span>
         {feedback.undo && <button type="button" onClick={undo}>Отменить</button>}
         <button type="button" aria-label="Закрыть сообщение" onClick={() => setFeedback(null)}>×</button>
       </div>}
       <div className={styles.overview}>
-        <div className={styles.overview__tools}>
-          <button className={styles.primary} type="button" onClick={() => setDialog({ type: 'import' })}>Добавить список учеников</button>
-        </div>
-        <section className={`${styles.panel} ${styles.overview__didactic}`} aria-labelledby="class-didactic">
-          <h2 id="class-didactic">Дидактика для уроков класса</h2>
-          <div className={styles.overview__tools}>
-            {(Object.keys(didacticTypes) as DidacticType[]).map((type) => <button key={type} className={styles.overview__materials}
-              type="button" onClick={() => onMaterials(current.name, type)}>
-              {didacticTypes[type]} <span>{classroomMaterials.filter((item) => item.type === type).length}</span>
-            </button>)}
-          </div>
-        </section>
         <StudentTable students={visible} hasStudents={roster.length > 0} query={query} filter={filter} sort={sort}
           page={Math.min(page, Math.max(0, Math.ceil(visible.length / rosterPageSize) - 1))}
           onQuery={changeQuery} onFilter={changeFilter} onSort={changeSort} onPage={setPage}
-          onProgress={showProgress} onOpen={showStudent} onMenu={showMenu} onAdd={add} onReset={reset} />
+          onProgress={showProgress} onOpen={showStudent} onReset={reset} />
       </div>
       {dialog && <ClassDialog state={dialog} students={roster} assignments={classTasks} subjects={subjects} reviews={reviews} className={current.name} onChange={setDialog}
-        onClose={() => setDialog(null)} onSave={saveStudent} onImport={importStudents} onArchive={archive} onReview={onReview} onTasks={openTasks} />}
+        onClose={() => setDialog(null)} onSave={saveStudent} onImport={importStudents} onArchive={archive} onReview={onReview} onReviewStudent={onReviewStudent} />}
     </>
   );
 }

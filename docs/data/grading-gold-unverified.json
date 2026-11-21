@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "annotation_status": "UNVERIFIED",
+  "notice": "Заготовка для ручной разметки. Не является gold standard до подтверждения преподавателем.",
+  "documents": [
+    {"document_id": "demo-work-01", "source": "frontend/public/scans/work-1.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-02", "source": "frontend/public/scans/work-2.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-03", "source": "frontend/public/scans/work-3.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-04", "source": "frontend/public/scans/work-4.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-05", "source": "frontend/public/scans/work-5.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-06", "source": "frontend/public/scans/work-6.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-07", "source": "frontend/public/scans/work-7.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-08", "source": "frontend/public/scans/work-8.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-09", "source": "frontend/public/scans/work-9.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-10", "source": "frontend/public/scans/work-10.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-11", "source": "frontend/public/scans/work-11.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []},
+    {"document_id": "demo-work-12", "source": "frontend/public/scans/work-12.jpg", "subject": "Математика", "grade_level": 5, "annotator_id": "", "second_review": {"required": true, "annotator_id": "", "status": "PENDING"}, "pages": [], "questions": []}
+  ]
+}
