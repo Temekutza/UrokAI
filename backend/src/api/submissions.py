@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from features.archive import open_file
-from features.assignments import get_assignment
+from features.assignments import get_assignment, list_assignments
 from features.grades import list_work_grades
 from features.review import forward_review
 from features.session import require_account
@@ -24,6 +25,7 @@ from features.submissions import (
     get_submission,
     list_submissions,
     normalize_criteria,
+    reassign_submission,
     remove_submission_attachment,
     sniff,
     start_submission_review,
@@ -38,6 +40,7 @@ MAX_TOTAL_BYTES = 60 * 1024 * 1024
 MAX_FILES = 8
 MAX_IMAGE_PIXELS = 50_000_000
 MAX_PDF_PAGES = 40
+FREE_ASSIGNMENT_PREFIX = "free-"
 
 
 class DraftBody(BaseModel):
@@ -403,6 +406,71 @@ def save(
     return saved
 
 
+class AssignmentChange(BaseModel):
+    assignmentId: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/submissions/{submission_id}/assignment")
+def change_assignment(
+    submission_id: str,
+    body: AssignmentChange,
+    account: dict[str, str] = Depends(require_account),
+) -> dict[str, object]:
+    if account["role"] != "teacher":
+        raise HTTPException(status_code=403, detail="Задание меняет учитель.")
+    current = get_submission(submission_id) if submission_id.startswith("srv-") else None
+    if current is None or current.get("uploadStatus") == "DRAFT" or not teacher_owns(current, account["id"]):
+        raise HTTPException(status_code=404, detail="Работа не найдена")
+    assignment = next(
+        (item for item in list_assignments(account) if item.get("id") == body.assignmentId),
+        None,
+    )
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Задание не найдено")
+    same_class = (
+        assignment.get("classId") == current.get("classId")
+        if current.get("classId") and assignment.get("classId")
+        else assignment.get("className") == current.get("className")
+    )
+    if not same_class:
+        raise HTTPException(status_code=422, detail="Задание выдано другому классу")
+    try:
+        saved = reassign_submission(submission_id, assignment)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Работа не найдена")
+    return saved
+
+
+_STORED_GAP = r"[^\S\n]*"
+_STORED_EQUATION = re.compile(
+    rf"(?<!\d)\d{{1,6}}{_STORED_GAP}[+\-−–—*×xх/÷:]{_STORED_GAP}\d{{1,6}}{_STORED_GAP}={_STORED_GAP}\d{{1,6}}(?!\d)"
+)
+_STORED_DASH_EQUATION = re.compile(
+    rf"(?<!\d)\d{{1,6}}{_STORED_GAP}[+\-−–]{_STORED_GAP}\d{{1,6}}{_STORED_GAP}[\-−–]{_STORED_GAP}\d{{1,6}}(?!\d)"
+)
+
+
+def _solution_was_read(item: dict[str, object]) -> bool:
+    recognition = item.get("recognition")
+    raw_blocks = recognition.get("blocks") if isinstance(recognition, dict) else None
+    if not isinstance(raw_blocks, list) or not raw_blocks:
+        return True
+    texts = [str(block.get("text") or "").strip() for block in raw_blocks if isinstance(block, dict)]
+    texts = [text for text in texts if text]
+    if not texts:
+        return False
+    joined = "\n".join(texts)
+    if _STORED_EQUATION.search(joined) or _STORED_DASH_EQUATION.search(joined):
+        return True
+    substantial = [text for text in texts if len(text) >= 12 and sum(char.isalpha() for char in text) >= 6]
+    short = sum(1 for text in texts if len(text) < 8)
+    if len(texts) >= 10 and short / len(texts) >= 0.6 and len(substantial) <= 2:
+        return False
+    return True
+
+
 def _reusable_draft(item: dict[str, object]) -> bool:
     if item.get("processingStatus") != "DRAFT_READY":
         return False
@@ -415,9 +483,14 @@ def _reusable_draft(item: dict[str, object]) -> bool:
         return False
     issues = item.get("reviewIssues")
     has_issues = isinstance(issues, list) and bool(issues)
+    unlocated = has_issues and not any(isinstance(issue, dict) and issue.get("bbox") for issue in issues)
+    if unlocated and isinstance(warnings, list) and any("без разметки на фото" in str(warning) for warning in warnings):
+        return False
     has_grade = isinstance(item.get("suggestedGrade"), int) and not isinstance(item.get("suggestedGrade"), bool)
     reason = str(item.get("suggestedReason") or "")
     if not has_issues and reason.startswith("Черновик требует подтверждения преподавателя. Основной vision-сервис"):
+        return False
+    if not has_issues and not _solution_was_read(item):
         return False
     return has_issues or has_grade
 
@@ -510,6 +583,11 @@ def check(
             str(assignment.get(key) or "")
             for key in ("description", "instructions", "items")
         )
+    if str(item.get("assignmentId") or "").startswith(FREE_ASSIGNMENT_PREFIX):
+        assignment_parts = [
+            f"Задание не указано. Предмет: {item.get('subject') or 'не указан'}. "
+            "Определи задачу по самой работе и проверь её по существу."
+        ]
     assignment_context = "\n".join(part for part in assignment_parts if part.strip())[:8000]
     try:
         result = forward_review(

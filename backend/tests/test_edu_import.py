@@ -49,7 +49,7 @@ def test_grade_folder_is_not_turned_into_another_class() -> None:
     worksheet = classify_path("начальная школа 1/Математика 2 Б. Числовые выражения/СР + и - в 100.docx", "docx")
     assert worksheet.class_name == "2Б"
     assert worksheet.subject == "Математика"
-    assert worksheet.ui_type == "worksheet"
+    assert worksheet.ui_type == "selfwork"
     assert worksheet.use == "independent"
 
 

@@ -33,6 +33,7 @@ def forward_compose(
     prompt: str,
     provider: str | None,
     slides: str | None = None,
+    draw: bool = False,
 ) -> tuple[bytes, str]:
     base = os.environ.get("AI_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
     data = {"prompt": prompt}
@@ -40,8 +41,10 @@ def forward_compose(
         data["provider"] = provider
     if slides:
         data["slides"] = slides
+    if draw:
+        data["draw"] = "1"
     files = _files(uploads) if uploads else None
-    with httpx.Client(timeout=300) as client:
+    with httpx.Client(timeout=600) as client:
         response = client.post(f"{base}/v1/compose", files=files, data=data)
         response.raise_for_status()
         disposition = response.headers.get("content-disposition", "attachment; filename=urokai.pptx")

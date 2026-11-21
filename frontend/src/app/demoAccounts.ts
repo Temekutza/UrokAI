@@ -1,3 +1,5 @@
+import { rosterStudents, rosterTeacher } from './demoRoster';
+
 export const roles = ['teacher', 'student'] as const;
 export type UserRole = (typeof roles)[number];
 
@@ -9,14 +11,15 @@ export interface User<Role extends UserRole = UserRole> {
   name: string;
 }
 
-export const demoTeacher = { id: 'teacher-demo', role: 'teacher', name: 'Анна Соколова' } satisfies User<'teacher'>;
+export const demoTeacher = { id: rosterTeacher.accountId, role: 'teacher', name: rosterTeacher.name } satisfies User<'teacher'>;
 
 type DemoStudentAccount = User<'student'> & { studentId: string; classId: string };
-export const defaultDemoStudent = {
-  id: 'student-account-demo', role: 'student', studentId: 'student-demo', name: 'Соколов Илья', classId: 'grade-5',
-} satisfies DemoStudentAccount;
-
-export const demoStudentAccounts: readonly DemoStudentAccount[] = [defaultDemoStudent];
+export const demoStudentAccounts: readonly DemoStudentAccount[] = rosterStudents.map((student) => ({
+  id: student.accountId, role: 'student', studentId: student.studentId, name: student.name, classId: student.classId,
+}));
+const fallbackStudent = demoStudentAccounts[0];
+if (!fallbackStudent) throw new Error('В демо-наборе нет учеников');
+export const defaultDemoStudent = demoStudentAccounts.find((student) => student.studentId === 'student-demo') ?? fallbackStudent;
 
 export const demoRoles: readonly UserRole[] = roles;
 

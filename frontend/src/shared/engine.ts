@@ -40,7 +40,8 @@ export const useAssistantEngine = (): AssistantEngine => useSyncExternalStore(
 );
 
 export const engineLabel = (provider: string): string => {
-  if (provider === 'yandex') return 'Облачная · YandexGPT';
+  if (provider === 'yandex-art') return 'Облачная · иллюстрация';
+  if (provider === 'yandex') return 'Облачная';
   if (provider === 'local') return 'Черновик';
   return 'Локальная';
 };

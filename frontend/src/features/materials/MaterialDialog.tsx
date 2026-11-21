@@ -195,7 +195,7 @@ export function MaterialDialog({ dialog, catalog, classes, folderId, onOpen, onC
   const submitForm = folderForm || dialog.kind === 'delete-folder' || dialog.kind === 'move' || dialog.kind === 'delete'
     || dialog.kind === 'edit' || dialog.kind === 'rename' || dialog.kind === 'metadata';
   const availableSubjects = [...new Set([...subjects.map(({ name }) => name), item?.subject ?? ''])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ru'));
-  return <dialog ref={modal} className={styles.modal} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); requestClose(); }}>
+  return <dialog ref={modal} className={styles.modal} data-wide={dialog.kind === 'details' || undefined} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); requestClose(); }}>
     <div className={styles.modal__body}>
       <header className={styles.modal__header}>
         <h2 id={titleId}>{discard ? 'Закрыть редактор?' : dialog.kind === 'details' ? item?.title ?? titles.details : titles[dialog.kind]}</h2>

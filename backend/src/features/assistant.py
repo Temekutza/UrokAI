@@ -50,3 +50,19 @@ def complete(
     if isinstance(body.get("notice"), str) and body["notice"].strip():
         result["notice"] = body["notice"].strip()
     return result
+
+
+def draw_picture(prompt: str, provider: str | None = None) -> dict[str, str]:
+    base = os.environ.get("AI_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
+    payload = {"prompt": prompt}
+    if provider:
+        payload["provider"] = provider
+    with httpx.Client(timeout=300) as client:
+        response = client.post(f"{base}/v1/draw", json=payload)
+        response.raise_for_status()
+        body = response.json()
+    title = str(body.get("title") or "").strip() or "Иллюстрация"
+    image = str(body.get("image") or "").strip()
+    if not image:
+        raise RuntimeError("Картинка не получилась")
+    return {"title": title[:80], "image": image}

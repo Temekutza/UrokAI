@@ -5,7 +5,7 @@ import { currentEngine } from '../../shared/engine';
 import { useWorkspace } from '../sections/workspaceStore';
 import { recommendFromScale } from './gradeScale';
 import { ReviewCriteria } from './ReviewCriteria';
-import { ReviewQueue } from './ReviewQueue';
+import { ReviewQueue, type WorkNav } from './ReviewQueue';
 import { ReviewScan } from './ReviewScan';
 import { useWorkspaceHotkeys } from './useWorkspaceHotkeys';
 import type { CriterionCheck, Grade, ReviewChanges, ReviewDraft, ReviewStatus, ReviewWork } from './types';
@@ -35,6 +35,7 @@ export const ReviewPage = memo(function ReviewPage({
   queue, activeId, edits, autoAdvance, showAnnotations, focusStudent = '', onShowAnnotations, onWorkChange, onEdit, onUpdate, onAction, onAutoAdvance,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [workNav, setWorkNav] = useState<WorkNav>({ index: 0, total: 0, previousId: null, nextId: null });
   const [feedback, setFeedback] = useState<Feedback>();
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
@@ -76,6 +77,9 @@ export const ReviewPage = memo(function ReviewPage({
     if (error) root.current?.querySelector<HTMLElement>('[data-grade-choice]')?.focus();
   }, [error]);
 
+  const reportWorkNav = useCallback((nav: WorkNav) => {
+    setWorkNav((current) => current.index === nav.index && current.total === nav.total && current.previousId === nav.previousId && current.nextId === nav.nextId ? current : nav);
+  }, []);
   const choose = useCallback((id: string) => {
     setSelectedId(null);
     setError('');
@@ -248,10 +252,10 @@ export const ReviewPage = memo(function ReviewPage({
       </div></header>
       <section ref={root} className={styles.workspace} aria-label="Конвейер проверки" onKeyDown={handleHotkeys}>
         {work ? <>
-          <ReviewQueue queue={queue} work={work} focusStudent={focusStudent} onChoose={choose} />
+          <ReviewQueue queue={queue} work={work} focusStudent={focusStudent} onChoose={choose} onNavChange={reportWorkNav} />
           <div className={styles.workspace__split}>
-            <ReviewScan work={work} selectedId={selectedId} viewport={viewport} showAnnotations={showAnnotations}
-              onShowAnnotations={onShowAnnotations} onSelect={selectFromScan} />
+            <ReviewScan work={work} workNav={workNav} selectedId={selectedId} viewport={viewport} showAnnotations={showAnnotations}
+              onShowAnnotations={onShowAnnotations} onSelect={selectFromScan} onChooseWork={choose} />
             <ReviewCriteria key={work.id} work={reviewed ?? work} selectedId={selectedId} error={error} autoAdvance={autoAdvance}
               confirmLabel={confirmLabel} settled={settled} onGrade={setGrade} onComment={setComment} onSelect={select} onAnnotation={annotate}
               onCriterion={changeCriterion} onConfirm={confirm} onCheck={checkManually} checking={checking} onAutoAdvance={onAutoAdvance} onShowOnScan={showOnScan} />

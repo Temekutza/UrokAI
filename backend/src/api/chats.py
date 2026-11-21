@@ -12,6 +12,7 @@ from features.session import require_account
 router = APIRouter()
 _THREAD_ID = re.compile(r"^[a-f0-9]{32}$")
 _TOOLS = {"reply", "lesson", "test", "worksheet", "presentation", "review", "materials", "upload", "classes"}
+_JPEG = re.compile(r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")
 Line = Annotated[str, Field(max_length=8000)]
 
 
@@ -33,6 +34,7 @@ class CardIn(BaseModel):
     slides: list[SlideIn] = Field(default_factory=list, max_length=20)
     provider: str = Field(default="", max_length=40)
     notice: str = Field(default="", max_length=1000)
+    draw: bool = False
 
 
 class CreateChat(BaseModel):
@@ -48,6 +50,7 @@ class MessageIn(BaseModel):
     provider: str = Field(default="", max_length=40)
     elapsed_ms: int = Field(default=0, ge=0, le=3_600_000, alias="elapsedMs")
     notice: str = Field(default="", max_length=1000)
+    image: str = Field(default="", max_length=1_500_000)
     card: CardIn | None = None
 
     model_config = {"populate_by_name": True}
@@ -66,6 +69,13 @@ class MessageIn(BaseModel):
     @classmethod
     def known_tool(cls, value: str) -> str:
         return value if value in _TOOLS else "reply"
+
+    @field_validator("image")
+    @classmethod
+    def jpeg_picture(cls, value: str) -> str:
+        if value and not _JPEG.fullmatch(value):
+            raise ValueError("Нужна картинка JPEG")
+        return value
 
 
 def _lines(values: list[str], limit: int = 40) -> list[str]:
@@ -94,6 +104,8 @@ def _payload(body: MessageIn) -> dict[str, object]:
         }
         if body.notice.strip():
             stored["notice"] = body.notice.strip()[:1000]
+        if body.image:
+            stored["image"] = body.image
         return stored
     card = body.card
     assert card is not None
@@ -115,6 +127,8 @@ def _payload(body: MessageIn) -> dict[str, object]:
     }
     if card.notice.strip():
         stored_card["notice"] = card.notice.strip()[:1000]
+    if card.draw:
+        stored_card["draw"] = True
     return {"role": "card", "elapsedMs": body.elapsed_ms, "card": stored_card}
 
 

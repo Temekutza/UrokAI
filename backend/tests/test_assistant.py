@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from api import assistant as assistant_route
 from main import app
+from tests.support import auth_headers
 
 client = TestClient(app)
 
@@ -44,3 +45,23 @@ def test_assistant_reports_ai_down(monkeypatch) -> None:
     monkeypatch.setattr(assistant_route, "complete", broken)
     response = client.post("/assistant", json={"prompt": "тема"})
     assert response.status_code == 502
+
+
+def test_draw_requires_sign_in() -> None:
+    assert client.post("/draw", json={"prompt": "Сгенерируй картинку"}).status_code == 401
+
+
+def test_draw_returns_the_picture(monkeypatch) -> None:
+    def fake(prompt: str, provider: str | None = None) -> dict[str, str]:
+        assert prompt == "Сгенерируй мне картинку на классный час"
+        assert provider == "ollama"
+        return {"title": "Классный час", "image": "abc"}
+
+    monkeypatch.setattr(assistant_route, "draw_picture", fake)
+    response = client.post(
+        "/draw",
+        headers=auth_headers(client),
+        json={"prompt": "Сгенерируй мне картинку на классный час", "provider": "ollama"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"title": "Классный час", "image": "abc"}

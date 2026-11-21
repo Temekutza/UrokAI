@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { OutlineIcon } from '../../shared/OutlineIcon';
-import { SelectField } from '../../shared/SelectField';
 import { VoiceField } from '../../shared/VoiceButton';
 import type { ReviewWork } from '../review/types';
-import type { TaskAssignment } from '../tasks/types';
 import { ImportStudentsForm } from './ImportStudentsForm';
 import { cleanStudentName, studentName, validStudentName } from './studentData';
 import { StudentAvatar } from './StudentAvatar';
@@ -17,10 +15,9 @@ export type ClassDialogState =
 interface Props {
   state: ClassDialogState;
   students: readonly ClassStudent[];
-  assignments: readonly TaskAssignment[];
-  subjects: readonly string[];
   reviews: readonly ReviewWork[];
   className: string;
+  subjects: string;
   onChange: (state: ClassDialogState) => void;
   onClose: () => void;
   onSave: (details: StudentDetails, id?: string) => void;
@@ -30,14 +27,9 @@ interface Props {
   onReviewStudent: (studentName: string) => void;
 }
 
-const workCompletion = (work: ReviewWork) => {
-  const criteria = work.criteria ?? [];
-  if (criteria.length) {
-    const done = criteria.filter((item) => item.result === 'match' || item.teacherDecision === 'accepted').length;
-    return Math.round(done / criteria.length * 100);
-  }
-  return work.status === 'completed' ? 100 : 0;
-};
+const recentWorks = (works: readonly ReviewWork[]) => [...works]
+  .sort((left, right) => (right.receivedAt ?? '').localeCompare(left.receivedAt ?? ''))
+  .slice(0, 5);
 
 const titles = {
   add: 'Добавить ученика',
@@ -49,18 +41,10 @@ const titles = {
   import: 'Добавить список учеников',
 } satisfies Record<ClassDialogState['type'], string>;
 
-export function ClassDialog({ state, students, assignments, subjects, reviews, className, onChange, onClose, onSave, onImport, onArchive, onReview, onReviewStudent }: Props) {
+export function ClassDialog({ state, students, reviews, className, subjects, onChange, onClose, onSave, onImport, onArchive, onReview, onReviewStudent }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const student = 'id' in state ? students.find(({ id }) => id === state.id) : undefined;
-  const works = student ? reviews.filter(({ id, studentId }) => studentId === student.id || id === student.reviewId) : [];
-  const studentSubjects = [...new Set([...subjects, ...assignments.flatMap(({ subject }) => subject ? [subject] : []),
-    ...works.flatMap(({ subject }) => subject ? [subject] : [])])];
-  const [subject, setSubject] = useState('');
-  useEffect(() => { setSubject(studentSubjects[0] ?? ''); }, [student?.id, studentSubjects[0]]);
-  const subjectWorks = works.filter((work) => (work.subject || 'Без предмета') === (subject || studentSubjects[0] || 'Без предмета'));
-  const subjectProgress = subjectWorks.length
-    ? Math.round(subjectWorks.reduce((sum, work) => sum + workCompletion(work), 0) / subjectWorks.length)
-    : 0;
+  const works = student ? recentWorks(reviews.filter(({ id, studentId }) => studentId === student.id || id === student.reviewId)) : [];
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -80,7 +64,7 @@ export function ClassDialog({ state, students, assignments, subjects, reviews, c
   const openReview = (id: string) => { close(); onReview(id); };
 
   return (
-    <dialog ref={ref} className={styles.dialog} data-screen={state.type === 'details' || undefined} aria-labelledby="class-dialog-title"
+    <dialog ref={ref} className={styles.dialog} aria-labelledby="class-dialog-title"
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div className={styles.dialog__body}>
@@ -96,26 +80,20 @@ export function ClassDialog({ state, students, assignments, subjects, reviews, c
             <div className={styles.dialog__student}>
               <StudentAvatar firstName={student.firstName} lastName={student.lastName}
                 {...(student.photoIndex === undefined ? {} : { photoIndex: student.photoIndex })} />
-              <div><strong>{studentName(student)}</strong><p>{className}{student.archived && ' · В архиве'}</p></div>
+              <div><strong>{studentName(student)}</strong><p>{className}{student.archived && ' · В архиве'}</p>{subjects && <p>{subjects}</p>}</div>
             </div>
-            <button className={styles.dialog__review} type="button" onClick={() => { close(); onReviewStudent(studentName(student)); }}>
-              Работы на проверке <b>{student.pending}</b>
-            </button>
-            <SelectField label="Предмет" value={subject || studentSubjects[0] || ''} onChange={setSubject}
-              placeholder="Нет предметов"
-              options={(studentSubjects.length ? studentSubjects : ['Без предмета']).map((name) => ({ value: name, label: name }))} />
+            <p className={styles.dialog__stats}>На проверке {student.pending} · Выполнено {student.completed} · {student.progress}%</p>
+            {student.pending > 0 && <button className={styles.dialog__review} type="button" onClick={() => { close(); onReviewStudent(studentName(student)); }}>
+              Открыть работы на проверке
+            </button>}
             <section className={styles.dialog__section}>
-              <h3>Работы</h3>
-              {subjectWorks.length ? <div className={styles.dialog__list}>
-                {subjectWorks.map((work) => <button key={work.id} type="button" onClick={() => openReview(work.id)}>
-                  <span><strong>{work.title}</strong><small>Выполнение {workCompletion(work)}%</small></span>
+              <h3>Последние работы</h3>
+              {works.length ? <div className={styles.dialog__list}>
+                {works.map((work) => <button key={work.id} type="button" onClick={() => openReview(work.id)}>
+                  <span><strong>{work.title}</strong>{work.subject && <small>{work.subject}</small>}</span>
                   <em>{work.grade == null ? 'Нет оценки' : `Оценка ${work.grade}`}</em>
                 </button>)}
-              </div> : <p>По этому предмету работ пока нет.</p>}
-            </section>
-            <section className={styles.dialog__section}>
-              <h3>Прогресс по предмету</h3>
-              <p className={styles.dialog__progress}><progress max={100} value={subjectProgress} /> <b>{subjectProgress}%</b></p>
+              </div> : <p>Работ пока нет.</p>}
             </section>
           </>
         )}

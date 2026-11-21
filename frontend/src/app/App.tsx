@@ -1,8 +1,9 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Dashboard } from '../features/dashboard/Dashboard';
 import { type HomeAction, type HomeContentTool, type HomeToolCard } from '../features/dashboard/homeAssistant';
+import { taskDraftFrom } from '../features/dashboard/exportWork';
 import { createMaterialFromFile, storeGeneratedMaterial, withMaterialContent } from '../features/materials/catalog';
-import type { DidacticType, Material } from '../features/materials/types';
+import type { Material, MaterialType } from '../features/materials/types';
 import { commitMaterialCatalog } from '../features/materials/catalogStorage';
 import { createId } from '../shared/createId';
 import { loadImportedMaterials } from '../features/materials/importedCatalog';
@@ -39,8 +40,10 @@ export const App = memo(function App() {
   const route = useRoute();
   const { role } = route;
   const page = role === 'teacher' ? route.page : 'home';
-  const [studentAccountId] = useState(() => sessionValue('urokai.demo.student'));
-  const studentAccount = demoStudentAccounts.find(({ id }) => id === studentAccountId) ?? defaultDemoStudent;
+  const sessionAccount = readSessionAccount();
+  const studentAccount = (sessionAccount?.role === 'student'
+    ? demoStudentAccounts.find(({ id }) => id === sessionAccount.id)
+    : undefined) ?? defaultDemoStudent;
   const account = role === 'teacher' ? demoTeacher : studentAccount;
   const [action, setAction] = useState<{ name: DialogAction | 'adapt'; itemId?: string; seed?: { title: string; description: string } } | null>(null);
   const [signedOut, setSignedOut] = useState(() => !readSessionAccount());
@@ -51,7 +54,7 @@ export const App = memo(function App() {
   const savedWorks = useRef(new Set<string>());
   const reviews = workspace.reviews.filter(teacherMayReview);
   const [taskEntry, setTaskEntry] = useState<{ classroom: string; version: number; draft?: TaskDraft }>({ classroom: '', version: 0 });
-  const [materialsClass, setMaterialsClass] = useState<{ name: string; type: DidacticType | '' }>({ name: '', type: '' });
+  const [materialsClass, setMaterialsClass] = useState<{ name: string; type: MaterialType | '' }>({ name: '', type: '' });
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [activeReviewId, setActiveReviewId] = useState('');
   const [reviewAutoAdvance, setReviewAutoAdvance] = useState(true);
@@ -251,7 +254,7 @@ export const App = memo(function App() {
         let file: File | undefined;
         if (slides.length) {
           try {
-            const built = await requestSlideDeck(card.title, currentEngine(), slides);
+            const built = await requestSlideDeck(card.title, currentEngine(), slides, card.draw === true);
             const blob = await fetch(built.url).then((response) => response.blob());
             URL.revokeObjectURL(built.url);
             file = new File([blob], built.name, { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
@@ -287,6 +290,15 @@ export const App = memo(function App() {
   const attachHomeCard = useCallback(async (card: HomeToolCard) => {
     await rememberWork(card);
   }, [rememberWork]);
+  const assignHomeCard = useCallback((card: HomeToolCard) => {
+    const className = workspace.classes.find(({ id }) => id === activeClassId)?.name ?? '';
+    setTaskEntry((current) => ({ classroom: '', version: current.version + 1, draft: taskDraftFrom(card, className) }));
+    navigate('tasks');
+  }, [activeClassId, navigate, workspace.classes]);
+  const openLibrary = useCallback((tool: HomeContentTool) => {
+    setMaterialsClass({ name: '', type: tool });
+    navigate('materials');
+  }, [navigate]);
   const runHomeTool = useCallback((tool: HomeAction, result: { title: string; items: string[] }) => {
     if (tool === 'lesson' || tool === 'worksheet' || tool === 'presentation' || tool === 'test') {
       const card: HomeToolCard = { tool, title: result.title, items: result.items, sections: [], slides: [], provider: '' };
@@ -332,7 +344,7 @@ export const App = memo(function App() {
           {route.role !== 'teacher' && account.role !== 'teacher'
             ? <FamilyCabinet key={account.id} user={studentAccount} />
             : page === 'home'
-            ? <Dashboard onUpload={() => openAction('upload')} onTool={runHomeTool} onAttach={attachHomeCard} />
+            ? <Dashboard onTool={runHomeTool} onAttach={attachHomeCard} onOpenMaterials={openLibrary} onAssign={assignHomeCard} />
             : page === 'review'
             ? <ReviewPage queue={reviews} activeId={activeReviewId} focusStudent={reviewStudent} onWorkChange={setActiveReviewId}
                 edits={reviewEdits.get(activeReviewId)} onEdit={editReview} onUpdate={updateReview} onAction={openAction}

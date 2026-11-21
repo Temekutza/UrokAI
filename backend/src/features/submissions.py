@@ -484,6 +484,40 @@ def finish_submission_review(
     return None
 
 
+def reassign_submission(submission_id: str, assignment: dict[str, object]) -> dict[str, object] | None:
+    """Move an uploaded work to another assignment and drop review results made for the old one."""
+    saved: dict[str, object] | None = None
+    with _lock:
+        items = _load()
+        for index, item in enumerate(items):
+            if item.get("id") != submission_id:
+                continue
+            if item.get("status") == "completed":
+                raise ValueError("Оценка уже выставлена; задание сменить нельзя")
+            next_item = {
+                **item,
+                "assignmentId": str(assignment.get("id") or "")[:80],
+                "title": str(assignment.get("title") or assignment.get("id") or "")[:200],
+                "subject": str(assignment.get("subject") or "")[:80],
+                "criteria": normalize_criteria(assignment.get("criteria")),
+                "processingStatus": "UPLOADED",
+                "reviewEpoch": int(item.get("reviewEpoch") or 0) + 1,
+                "reviewIssues": [],
+                "annotations": [],
+                "suggestedGrade": None,
+                "suggestedReason": "",
+                "grade": None,
+                "draftSaved": False,
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
+            }
+            next_item.pop("reviewMetadata", None)
+            items[index] = next_item
+            _save(items)
+            saved = next_item
+            break
+    return saved
+
+
 def update_submission(
     submission_id: str,
     changes: dict[str, object],

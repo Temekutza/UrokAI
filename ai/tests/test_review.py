@@ -13,6 +13,142 @@ from review_models import ReviewStatus
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def cloud_vision_unavailable(monkeypatch) -> None:
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("cloud unavailable")
+
+    monkeypatch.setattr("review.recognize_cloud", fail)
+    monkeypatch.setattr("review.grade_cloud", fail)
+
+
+@pytest.mark.parametrize(
+    ("text", "holds"),
+    [
+        ("3,6 + 2,4 + 5 - 3 - 6 = 11 + (-9) = 2", True),
+        ("2/5 = 0,4", True),
+        ("|-6 - 0,4| = 6,4", True),
+        ("|2,4 - 0,4| = 2,8", False),
+        ("2/3 = 0,67", True),
+        ("5/2 = 2", False),
+        ("18 + 9 = 19", False),
+        ("x = 4", False),
+        ("Ответ: 5", False),
+    ],
+)
+def test_equation_holds(text, holds) -> None:
+    from review import _equation_holds
+
+    assert _equation_holds(text) is holds
+
+
+def test_work_for_another_task_is_checked_on_its_own_content(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "review.recognize",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "Определите abs. отклонение в наборе", "confidence": 0.9},
+                {"text": "2/5 = 0,4", "confidence": 0.9},
+            ]
+        },
+    )
+    answers = iter(
+        [
+            {
+                "suggested_grade": 1,
+                "matches_assignment": False,
+                "work_task": "Нахождение абсолютного отклонения набора чисел",
+                "issues": [
+                    {
+                        "block_ids": ["page-1-block-1"],
+                        "category": "content",
+                        "student_evidence": "Определите abs. отклонение в наборе",
+                        "expected_result": "Наклон оси",
+                        "explanation": "По критерию criterion-1 ничего нет",
+                        "rubric_criterion_id": "criterion-1",
+                    }
+                ],
+            },
+            {"suggested_grade": 5, "issues": []},
+        ]
+    )
+    prompts: list[str] = []
+
+    def grade_model(_system, user, **_kwargs):
+        prompts.append(user)
+        return next(answers)
+
+    monkeypatch.setattr("review.ollama_json", grade_model)
+
+    result = review_submission(
+        "submission-other",
+        [("work.png", image_bytes())],
+        [{"id": "criterion-1", "label": "Назван наклон земной оси"}],
+        "Почему сменяются времена года",
+    )
+
+    assert len(prompts) == 2
+    assert "Ученик выполнял: Нахождение абсолютного отклонения набора чисел" in prompts[1]
+    assert "own-task" in prompts[1]
+    assert result.issues == []
+    assert result.suggested_grade == 5
+    assert result.suggested_reason.startswith(
+        "Работа не похожа на задание «Почему сменяются времена года»: ученик выполнял нахождение"
+    )
+    assert "criterion-1" not in result.suggested_reason
+
+
+def test_criterion_ids_are_replaced_with_labels() -> None:
+    from review import _without_ids
+
+    text = _without_ids("По критерию criterion-1 нет ответа (page-1-block-3).", {"criterion-1": "Назван наклон оси"})
+    assert text == "По критерию «Назван наклон оси» нет ответа."
+
+
+def test_false_calculation_issue_is_refuted_and_cloud_grader_is_used(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "review.recognize",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "3,6 + 2,4 + 5 - 3 - 6 = 11 + (-9) = 2", "confidence": 0.9},
+                {"text": "2/5 = 0,4", "confidence": 0.9},
+                {"text": "|2,4 - 0,4| = 2,8", "confidence": 0.9},
+            ]
+        },
+    )
+
+    def issue(block: int, evidence: str) -> dict[str, object]:
+        return {
+            "block_ids": [f"page-1-block-{block}"],
+            "category": "calculation",
+            "student_evidence": evidence,
+            "expected_result": "?",
+            "explanation": f"Ошибка в {evidence}",
+            "rubric_criterion_id": "criterion-1",
+            "suggested_deduction": 1,
+        }
+
+    monkeypatch.setattr(
+        "review.grade_cloud",
+        lambda *_args, **_kwargs: {
+            "suggested_grade": 2,
+            "issues": [issue(2, "2/5 = 0,4"), issue(3, "|2,4 - 0,4| = 2,8")],
+        },
+    )
+    monkeypatch.setattr("review.ollama_json", lambda *_a, **_k: (_ for _ in ()).throw(AssertionError()))
+
+    result = review_submission(
+        "submission-refute",
+        [("work.png", image_bytes())],
+        [{"id": "criterion-1", "label": "Вычисления верны"}],
+        "Найдите отклонения",
+    )
+
+    assert [item.student_evidence for item in result.issues] == ["|2,4 - 0,4| = 2,8"]
+    assert result.model_versions["grading"] == "deepseek-v4.1-flash-ai-studio"
+    assert any("«2/5 = 0,4» верно" in warning for warning in result.warnings)
+
+
 def image_bytes(width: int = 640, height: int = 480) -> bytes:
     output = BytesIO()
     Image.new("RGB", (width, height), "white").save(output, format="PNG")
@@ -117,6 +253,99 @@ def test_vision_outage_uses_structured_ocr_fallback(monkeypatch) -> None:
     assert result.blocks[0].source_engine == "yandex-handwritten"
     assert result.blocks[0].bbox is not None
     assert any("резервный OCR" in warning for warning in result.warnings)
+
+
+def test_vision_outage_reads_page_with_cloud_model_before_ocr(monkeypatch) -> None:
+    def fail(*_args, **_kwargs):
+        raise VisionError(ReviewStatus.VISION_SERVICE_UNAVAILABLE, "down", retryable=True)
+
+    monkeypatch.setattr("review.recognize", fail)
+    monkeypatch.setattr(
+        "review.recognize_cloud",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "№2", "confidence": 0.9},
+                {"text": "a + b = {5; 8}", "confidence": 0.8},
+                {"text": "18 + 9 = 19", "confidence": 0.8},
+            ],
+            "_source_engine": "qwen3.6-35b-a3b-ai-studio",
+        },
+    )
+    monkeypatch.setattr(
+        "review.recognize_fallback",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "a+6={5;8}", "bbox": [0.1, 0.2, 0.4, 0.25]},
+                {"text": "18 +", "bbox": [0.1, 0.4, 0.2, 0.43]},
+                {"text": "9 = 19", "bbox": [0.22, 0.41, 0.4, 0.44]},
+                {"text": "Bam in", "bbox": [0.6, 0.8, 0.7, 0.85]},
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        "review.ollama_json",
+        lambda *_args, **_kwargs: {"suggested_grade": None, "issues": []},
+    )
+
+    result = review_submission(
+        "submission-cloud",
+        [("work.png", image_bytes())],
+        [{"id": "criterion-1", "label": "Верный ответ"}],
+        "Вычислите",
+    )
+
+    assert result.status == "DRAFT_READY"
+    assert [block.text for block in result.blocks] == ["№2", "a + b = {5; 8}", "18 + 9 = 19"]
+    assert result.blocks[0].bbox is None
+    assert result.blocks[1].bbox.y == pytest.approx(0.18)
+    sum_box = result.blocks[2].bbox
+    assert (sum_box.x, sum_box.width) == pytest.approx((0.09, 0.32))
+    assert sum_box.y < 0.4 and sum_box.y + sum_box.height > 0.44
+    assert result.issues[0].bbox == sum_box
+    assert result.issues[0].location_status == "LOCATED"
+    assert result.model_versions["recognition"] == "qwen3.6-35b-a3b-ai-studio"
+    assert result.suggested_grade == 2
+    assert "резервный OCR" not in result.suggested_reason
+    assert any("найдены по Yandex OCR для 2 из 3" in warning for warning in result.warnings)
+
+
+@pytest.mark.parametrize(
+    ("second", "grade", "reason"),
+    [
+        ({"suggested_grade": 5, "issues": []}, 5, "Замечаний по решению нет"),
+        ({"suggested_grade": 3, "issues": []}, 3, "Модель предложила 3, но не указала конкретных ошибок"),
+    ],
+)
+def test_low_grade_without_issues_is_questioned(monkeypatch, second, grade, reason) -> None:
+    monkeypatch.setattr(
+        "review.recognize",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "a + b = {5; 8}", "confidence": 0.9},
+                {"text": "a - b = {2; 7}", "confidence": 0.9},
+            ]
+        },
+    )
+    answers = iter([{"suggested_grade": 3, "issues": []}, second])
+    prompts: list[str] = []
+
+    def grade_model(_system, user, **_kwargs):
+        prompts.append(user)
+        return next(answers)
+
+    monkeypatch.setattr("review.ollama_json", grade_model)
+
+    result = review_submission(
+        "submission-low",
+        [("work.png", image_bytes())],
+        [{"id": "criterion-1", "label": "Показан ход решения"}],
+        "Сложите векторы",
+    )
+
+    assert len(prompts) == 2
+    assert "оценку 3, но не назвал ни одной ошибки" in prompts[1]
+    assert result.suggested_grade == grade
+    assert result.suggested_reason.startswith(reason)
 
 
 def test_empty_model_output_is_invalid_not_bad_image(monkeypatch) -> None:
@@ -251,8 +480,10 @@ def test_unknown_criterion_is_rejected(monkeypatch) -> None:
         [{"id": "criterion-1", "label": "Верное произведение"}],
         "Вычислите",
     )
-    assert result.issues == []
-    assert result.suggested_grade is None
+    assert all(issue.rubric_criterion_id != "criterion-missing" for issue in result.issues)
+    assert result.issues[0].student_evidence == "7 × 8 = 54"
+    assert "56" in result.issues[0].explanation
+    assert result.suggested_grade == 2
     assert any("нет блока или критерия" in warning for warning in result.warnings)
 
 
@@ -345,9 +576,10 @@ def test_grading_retries_when_model_omits_grade(monkeypatch) -> None:
         [{"id": "criterion-1", "label": "Верная сумма"}],
         "Вычислите",
     )
-    assert calls["count"] == 2
+    assert calls["count"] == 3
     assert result.suggested_grade == 4
     assert result.issues == []
+    assert "не указала конкретных ошибок" in result.suggested_reason
     assert result.status == "DRAFT_READY"
 
 
@@ -407,6 +639,41 @@ def test_correct_equation_does_not_become_an_issue(monkeypatch) -> None:
     )
     assert result.issues == []
     assert result.suggested_grade == 5
+
+
+def test_fragmentary_ocr_is_not_presented_as_checked(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "review.recognize",
+        lambda *_args, **_kwargs: {
+            "blocks": [
+                {"text": "Вычислить скалярное произведение векторов а и b", "confidence": 0.55},
+                {"text": "X ="},
+                {"text": "No3"},
+                {"text": "a t b"},
+                {"text": "free"},
+                {"text": "in f"},
+                {"text": "/"},
+                {"text": "2 a"},
+                {"text": "0+ 9"},
+                {"text": "-2 а"},
+                {"text": "30:43"},
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        "review.ollama_json",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("оценивание не должно запускаться")),
+    )
+    result = review_submission(
+        "submission-fragments",
+        [("work.png", image_bytes())],
+        [{"id": "criterion-1", "label": "Решение читается"}],
+        "Вычислить скалярное произведение",
+    )
+    assert result.status == "NEEDS_HUMAN_REVIEW"
+    assert result.suggested_grade is None
+    assert result.issues == []
+    assert result.suggested_reason.startswith("Ход решения на фото не удалось прочитать")
 
 
 def test_review_endpoint_rejects_fake_image() -> None:

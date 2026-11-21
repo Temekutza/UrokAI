@@ -9,7 +9,8 @@ from PIL import Image
 from pptx import Presentation
 from pypdf import PdfReader
 
-from yandex import recognize
+from prompt_catalog import prompt as load_prompt
+from yandex import cloud_page_text, recognize
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_OCR_IMAGES = 8
@@ -125,16 +126,31 @@ def photo_text(data: bytes, mime: str, prefer: str = "yandex") -> str:
 def _ocr_image(data: bytes, suffix: str, prefer: str = "yandex") -> tuple[str, str]:
     mime, payload = _png_or_jpeg(data, suffix)
     encoded = base64.b64encode(payload).decode("ascii")
-    order = ("vision", "yandex") if prefer == "ollama" else ("yandex", "vision")
+    if prefer == "ollama":
+        order = ("vision", "yandex")
+    elif prefer == "yandex":
+        order = ("cloud", "yandex", "vision")
+    else:
+        order = ("yandex", "vision")
     last: Exception | None = None
     for name in order:
         try:
-            text = _vision_text(encoded, mime) if name == "vision" else recognize(encoded, mime)
+            if name == "cloud":
+                text = cloud_page_text(encoded)
+            elif name == "vision":
+                text = _vision_text(encoded, mime)
+            else:
+                text = recognize(encoded, mime)
         except Exception as error:
             last = error
             continue
         if text.strip():
-            step = "ocr:vision" if name == "vision" else "ocr:handwritten"
+            if name == "cloud":
+                step = "vision:qwen3.6-35b-a3b"
+            elif name == "vision":
+                step = "ocr:vision"
+            else:
+                step = "ocr:handwritten"
             return text.strip(), step
     raise RuntimeError(str(last) if last else "Фото не прочиталось")
 
@@ -142,7 +158,7 @@ def _ocr_image(data: bytes, suffix: str, prefer: str = "yandex") -> tuple[str, s
 def _vision_text(encoded: str, mime: str) -> str:
     from nodes import recognize as vision
 
-    body = vision(encoded, mime, "Перепиши текст с изображения дословно, включая ошибки ученика.")
+    body = vision(encoded, mime, load_prompt("documents.verbatim"))
     chunks: list[str] = []
     direct = body.get("text")
     if isinstance(direct, str):

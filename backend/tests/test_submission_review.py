@@ -196,6 +196,49 @@ def test_boilerplate_ocr_draft_without_remarks_is_checked_again(monkeypatch) -> 
     assert "верно 27" in second.json()["reviewIssues"][0]["explanation"]
 
 
+def test_fragmentary_draft_is_not_reused(monkeypatch) -> None:
+    headers = auth_headers(client)
+    submission_id = create_work(headers)
+    scraps = [{"text": text} for text in ("X =", "No3", "free", "in f", "/", "2 a", "0+ 9", "-2 а", "30:43")]
+    scraps.append({"text": "Вычислить скалярное произведение векторов"})
+    calls = {"count": 0}
+
+    def fake_review(*_args, **_kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return {
+                "status": "DRAFT_READY",
+                "transcription": "free",
+                "blocks": scraps,
+                "pages": [{"page_id": "page-1"}],
+                "issues": [],
+                "suggested_grade": 2,
+                "suggested_reason": "Замечаний по решению нет.",
+                "warnings": [],
+            }
+        return {
+            "status": "NEEDS_HUMAN_REVIEW",
+            "transcription": "free",
+            "blocks": scraps,
+            "pages": [{"page_id": "page-1"}],
+            "issues": [],
+            "suggested_grade": None,
+            "suggested_reason": "Ход решения на фото не удалось прочитать, поэтому проверка не выполнена.",
+            "warnings": [],
+        }
+
+    monkeypatch.setattr("api.submissions.forward_review", fake_review)
+    first = client.post(f"/submissions/{submission_id}/check", headers=headers)
+    second = client.post(f"/submissions/{submission_id}/check", headers=headers)
+    assert first.status_code == 200
+    assert second.json()["processingStatus"] == "NEEDS_HUMAN_REVIEW"
+    assert second.json()["suggestedGrade"] is None
+    assert calls["count"] == 2
+    third = client.post(f"/submissions/{submission_id}/check", headers=headers)
+    assert third.status_code == 200
+    assert calls["count"] == 3
+
+
 def test_student_cannot_start_or_confirm_review() -> None:
     teacher = auth_headers(client)
     submission_id = create_work(teacher)
@@ -243,6 +286,70 @@ def test_boundary_grades_publish_once_and_fraction_is_rejected() -> None:
     assert fraction.status_code == 422
     stored = next(item for item in client.get("/submissions", headers=headers).json()["items"] if item["id"] == submission_id)
     assert stored["grade"] == 5
+
+
+def test_work_can_be_moved_to_another_assignment(monkeypatch) -> None:
+    headers = auth_headers(client)
+    for assignment_id, title, subject, class_name in (
+        ("russian-folklore", "Фольклор", "Русский язык", "5В"),
+        ("other-class", "Чужой класс", "Русский язык", "7А"),
+    ):
+        saved = client.put(
+            f"/assignments/{assignment_id}",
+            headers=headers,
+            json={
+                "title": title,
+                "subject": subject,
+                "className": class_name,
+                "criteria": ["Раскрыта тема", "Приведены примеры"],
+                "status": "published",
+            },
+        )
+        assert saved.status_code == 200, saved.text
+    submission_id = create_work(headers)
+
+    def fake_review(*_args, **_kwargs):
+        return {
+            "status": "DRAFT_READY",
+            "blocks": [{"block_id": "page-1-block-1", "text": "12 + 7 = 20"}],
+            "issues": [
+                {
+                    "issue_id": "issue-1",
+                    "page_id": "page-1",
+                    "bbox": {"x": 0.1, "y": 0.2, "width": 0.5, "height": 0.1},
+                    "explanation": "Сумма неверна.",
+                    "rubric_criterion_id": "criterion-1",
+                    "verification_status": "VERIFIED_SUGGESTION",
+                }
+            ],
+            "suggested_grade": 4,
+            "suggested_reason": "Сумма неверна.",
+        }
+
+    monkeypatch.setattr("api.submissions.forward_review", fake_review)
+    assert client.post(f"/submissions/{submission_id}/check", headers=headers).status_code == 200
+
+    foreign = client.post(
+        f"/submissions/{submission_id}/assignment", headers=headers, json={"assignmentId": "other-class"}
+    )
+    assert foreign.status_code == 422
+
+    moved = client.post(
+        f"/submissions/{submission_id}/assignment", headers=headers, json={"assignmentId": "russian-folklore"}
+    )
+    assert moved.status_code == 200, moved.text
+    body = moved.json()
+    assert (body["assignmentId"], body["title"], body["subject"]) == ("russian-folklore", "Фольклор", "Русский язык")
+    assert [item["label"] for item in body["criteria"]] == ["Раскрыта тема", "Приведены примеры"]
+    assert body["processingStatus"] == "UPLOADED"
+    assert body["annotations"] == [] and body["reviewIssues"] == []
+    assert body["suggestedGrade"] is None and body["suggestedReason"] == ""
+
+    student = auth_headers(TestClient(app), "student", "student", "student")
+    denied = client.post(
+        f"/submissions/{submission_id}/assignment", headers=student, json={"assignmentId": "russian-folklore"}
+    )
+    assert denied.status_code == 403
 
 
 def test_student_does_not_receive_draft_grade_before_publication(monkeypatch) -> None:

@@ -1,5 +1,5 @@
-import { defaultDemoStudent, demoStudentAccounts, demoTeacher } from '../../app/demoAccounts';
-import { classByGrade, schoolClassList, subjects as curriculum } from '../sections/school';
+import { demoStudentAccounts, demoTeacher } from '../../app/demoAccounts';
+import { schoolClassList, subjects as curriculum } from '../sections/school';
 import type {
   Assignment, AssignmentRecipient, Grade, ParentStudentRelation, SchoolClass,
   Student, Subject, Submission, Teacher, TeachingAssignment,
@@ -30,10 +30,13 @@ const subjectIds = {
 
 export const schoolSubjects: readonly Subject[] = curriculum.map(({ name }) => ({ id: subjectIds[name], name }));
 
-const studentGrade = classByGrade(Number(defaultDemoStudent.classId.replace('grade-', ''))).grade;
-export const teachingAssignments: readonly TeachingAssignment[] = curriculum
-  .filter(({ from, to }) => studentGrade >= from && studentGrade <= to)
-  .map(({ name }) => ({ classId: defaultDemoStudent.classId, subjectId: subjectIds[name], teacherId: demoTeacher.id }));
+const taughtClassIds = new Set(demoStudentAccounts.map(({ classId }) => classId));
+export const teachingAssignments: readonly TeachingAssignment[] = schoolClassList.flatMap(({ id, grade }) => {
+  if (!taughtClassIds.has(id)) return [];
+  return curriculum
+    .filter(({ from, to }) => grade >= from && grade <= to)
+    .map(({ name }) => ({ classId: id, subjectId: subjectIds[name], teacherId: demoTeacher.id }));
+});
 
 export const schoolGrades: readonly Grade[] = [];
 export const schoolAssignments: readonly Assignment[] = [];

@@ -6,17 +6,8 @@ from sqlalchemy import select
 
 from db.models import CabinetAccount
 from features.archive import open_session
+from features.demo_roster import account_rows
 
-ACCOUNTS = (
-    {
-        "account_id": "teacher-demo", "role": "teacher", "name": "Анна Соколова",
-        "login": "teacher", "password": "teacher", "student_id": "", "class_id": "grade-5",
-    },
-    {
-        "account_id": "student-account-demo", "role": "student", "name": "Соколов Илья",
-        "login": "student", "password": "student", "student_id": "student-demo", "class_id": "grade-5",
-    },
-)
 _hasher = PasswordHasher()
 
 
@@ -31,10 +22,13 @@ def _migrate_password(value: str) -> str:
 def ensure_accounts() -> None:
     session = open_session()
     try:
-        for item in ACCOUNTS:
+        for item in account_rows():
             row = session.get(CabinetAccount, item["account_id"])
             if row is None:
-                session.add(CabinetAccount(**{**item, "password": hash_password(item["password"])}))
+                password = item["password"]
+                if not password.startswith("$argon2id$"):
+                    password = hash_password(password)
+                session.add(CabinetAccount(**{**item, "password": password}))
             else:
                 row.role = item["role"]
                 row.name = item["name"]
@@ -52,6 +46,9 @@ def ensure_accounts() -> None:
         raise
     finally:
         session.close()
+    from features.assignments import ensure_demo_assignments
+
+    ensure_demo_assignments()
 
 
 def list_accounts() -> list[dict[str, str]]:

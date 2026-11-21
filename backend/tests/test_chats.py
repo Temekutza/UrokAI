@@ -44,6 +44,22 @@ def test_chat_history_is_private_and_keeps_order() -> None:
     assert answer.status_code == 200
     assert answer.json()["elapsedMs"] == 1200
 
+    picture = client.post(
+        f"/chats/{thread_id}/messages",
+        headers=teacher,
+        json={
+            "role": "assistant",
+            "title": "Классный час",
+            "items": [],
+            "tool": "reply",
+            "provider": "yandex-art",
+            "elapsedMs": 4000,
+            "image": "data:image/jpeg;base64,abc=",
+        },
+    )
+    assert picture.status_code == 200
+    assert picture.json()["image"] == "data:image/jpeg;base64,abc="
+
     card = client.post(
         f"/chats/{thread_id}/messages",
         headers=teacher,
@@ -58,17 +74,20 @@ def test_chat_history_is_private_and_keeps_order() -> None:
                 "slides": [],
                 "provider": "yandex",
                 "notice": "Черновик",
+                "draw": True,
             },
         },
     )
     assert card.status_code == 200
     assert card.json()["card"]["notice"] == "Черновик"
+    assert card.json()["card"]["draw"] is True
 
     stored = client.get(f"/chats/{thread_id}", headers=teacher)
     assert stored.status_code == 200
     body = stored.json()
     assert body["title"] == "Подготовь урок про дроби"
-    assert [item["role"] for item in body["messages"]] == ["user", "assistant", "card"]
+    assert [item["role"] for item in body["messages"]] == ["user", "assistant", "assistant", "card"]
+    assert body["messages"][2]["image"].startswith("data:image/jpeg;base64,")
 
     listed = client.get("/chats", headers=teacher)
     assert listed.status_code == 200

@@ -69,6 +69,22 @@ def clean_assignment(body: dict[str, object], assignment_id: str, teacher_id: st
     }
 
 
+def ensure_demo_assignments() -> None:
+    from features.demo_roster import demo_assignments
+
+    with _lock:
+        items = _load()
+        known = {str(item.get("id")) for item in items}
+        added = False
+        for spec in demo_assignments():
+            if str(spec["id"]) in known:
+                continue
+            items.insert(0, clean_assignment(spec, str(spec["id"]), "teacher-demo"))
+            added = True
+        if added:
+            _save(items)
+
+
 def list_assignments(account: dict[str, str]) -> list[dict[str, object]]:
     with _lock:
         items = _load()

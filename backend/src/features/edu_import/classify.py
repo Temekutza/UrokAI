@@ -147,7 +147,7 @@ def _kind(text: str, extension: str, numbered: bool) -> tuple[str, str, str, str
     if re.search(r"(^|[\s._-])тест\b", folded) or "тест" in folded:
         return "test", "test", "high", "в пути есть «тест»", "independent"
     if "самостоятельн" in folded or re.search(r"(^|[\s./_-])ср\b", folded):
-        return "worksheet", "worksheet", "high", "самостоятельная работа", "independent"
+        return "selfwork", "selfwork", "high", "самостоятельная работа", "independent"
     if "списыван" in folded:
         return "worksheet", "worksheet", "high", "в пути есть «списывание»", "classroom"
     if "провероч" in folded or re.search(r"(^|[\s./_-])пр\b", folded):
@@ -155,7 +155,7 @@ def _kind(text: str, extension: str, numbered: bool) -> tuple[str, str, str, str
     if "методич" in folded:
         return "guide", "guide", "high", "методические рекомендации", ""
     if "контрол" in folded:
-        return "test", "test", "medium", "контрольная работа", "classroom"
+        return "control", "control", "medium", "контрольная работа", "classroom"
     if numbered and extension in {"pdf", "jpg", "jpeg", "png", "webp", "gif", "tif", "tiff"}:
         return "scan", "scan", "medium", "нумерованные страницы одного каталога", ""
     if extension in {"jpg", "jpeg", "png", "webp", "gif"}:

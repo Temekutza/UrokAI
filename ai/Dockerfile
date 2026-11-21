@@ -9,7 +9,9 @@ RUN pip install --no-cache-dir \
     "pypdf>=5.0.0" \
     "pypdfium2>=5.0.0" \
     "python-docx>=1.1.2" \
-    "python-pptx>=1.0.2"
+    "python-pptx>=1.0.2" \
+    "openai>=1.60.0"
 COPY src ./src
+COPY prompts ./prompts
 EXPOSE 8100
 CMD ["uvicorn", "main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8100"]

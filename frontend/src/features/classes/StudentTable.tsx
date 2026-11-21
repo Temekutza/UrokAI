@@ -1,7 +1,7 @@
 import { memo, useCallback, type ChangeEvent } from 'react';
 import { SelectField } from '../../shared/SelectField';
 import { OutlineIcon } from '../../shared/OutlineIcon';
-import { formatActivity, studentName } from './studentData';
+import { studentName } from './studentData';
 import { StudentAvatar } from './StudentAvatar';
 import type { ClassStudent, StudentFilter, StudentSort } from './types';
 import styles from './ClassPage.module.css';
@@ -35,10 +35,6 @@ const StudentRow = memo(function StudentRow({ student, position, onOpen }: RowPr
       </td>
       <td><span className={styles.roster__metric}><span className={styles.roster__mobileLabel}>На проверке</span><OutlineIcon name="file" size={18} />{student.pending}</span></td>
       <td><span className={styles.roster__metric}><span className={styles.roster__mobileLabel}>Выполнено</span><OutlineIcon name="tick" size={18} />{student.completed}</span></td>
-      <td className={styles.roster__activity}>
-        <span className={styles.roster__mobileLabel}>Активность</span>
-        {student.lastActivity ? <time dateTime={student.lastActivity}>{formatActivity(student.lastActivity)}</time> : 'Пока нет'}
-      </td>
     </tr>
   );
 });
@@ -46,18 +42,17 @@ const StudentRow = memo(function StudentRow({ student, position, onOpen }: RowPr
 const filters = [
   { value: 'active', label: 'Все ученики' },
   { value: 'review', label: 'Есть на проверке' },
-  { value: 'inactive', label: 'Без активности' },
   { value: 'archived', label: 'В архиве' },
 ] as const;
 const sorters = [
   { value: 'name', label: 'По фамилии' },
   { value: 'progress', label: 'По прогрессу' },
-  { value: 'activity', label: 'По активности' },
 ] as const;
 
 interface Props {
   students: readonly ClassStudent[];
   hasStudents: boolean;
+  subjects: string;
   query: string;
   filter: StudentFilter;
   sort: StudentSort;
@@ -72,7 +67,7 @@ interface Props {
 }
 
 export const StudentTable = memo(function StudentTable({
-  students, hasStudents, query, filter, sort, page, onQuery, onFilter, onSort, onPage, onProgress, onOpen, onReset,
+  students, hasStudents, subjects, query, filter, sort, page, onQuery, onFilter, onSort, onPage, onProgress, onOpen, onReset,
 }: Props) {
   const start = page * rosterPageSize;
   const end = Math.min(start + rosterPageSize, students.length);
@@ -91,7 +86,10 @@ export const StudentTable = memo(function StudentTable({
   return (
     <section className={`${styles.panel} ${styles.roster}`} aria-labelledby="student-roster">
       <header className={styles.roster__header}>
-        <h2 id="student-roster">Список учеников</h2>
+        <div className={styles.roster__title}>
+          <h2 id="student-roster">Список учеников</h2>
+          {subjects && <p className={styles.roster__subjects}>{subjects}</p>}
+        </div>
         <div className={styles.roster__toolbar}>
           <div className={styles.roster__search}>
             <OutlineIcon name="search" size={22} />
@@ -113,14 +111,13 @@ export const StudentTable = memo(function StudentTable({
           <table className={styles.roster__table} aria-labelledby="student-roster">
             <colgroup><col className={styles.roster__colNumber} /><col className={styles.roster__colName} />
               <col className={styles.roster__colProgress} /><col className={styles.roster__colMetric} />
-              <col className={styles.roster__colMetric} /><col /></colgroup>
+              <col className={styles.roster__colMetric} /></colgroup>
             <thead><tr><th scope="col">#</th><th scope="col">Ученик</th>
               <th scope="col" aria-sort={sort === 'progress' ? 'descending' : undefined}>
                 <span className={styles.roster__progressTitle}>Прогресс <button type="button" onClick={onProgress} aria-label="Как считается прогресс">
                   <OutlineIcon name="info" size={15} /></button></span>
               </th>
-              <th scope="col">На проверке</th><th scope="col">Выполнено</th>
-              <th scope="col" aria-sort={sort === 'activity' ? 'descending' : undefined}>Последняя активность</th></tr></thead>
+              <th scope="col">На проверке</th><th scope="col">Выполнено</th></tr></thead>
             <tbody>{students.slice(start, end).map((student, index) => <StudentRow key={student.id}
               student={student} position={start + index + 1} onOpen={onOpen} />)}</tbody>
           </table>

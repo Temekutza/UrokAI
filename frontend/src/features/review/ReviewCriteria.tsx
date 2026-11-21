@@ -134,7 +134,8 @@ export const ReviewCriteria = memo(function ReviewCriteria({
             {checking && work.grade === null ? 'Считаем оценку…'
               : work.grade !== null ? <>Оценка <strong>{work.grade}</strong></>
                 : work.suggestedGrade ? <>Рекомендация <strong>{work.suggestedGrade}</strong>. Выберите итоговую.</>
-                  : 'Оценка появится после проверки'}
+                  : work.suggestedReason ? 'Автоматической оценки нет. Поставьте её вручную.'
+                    : 'Оценка появится после проверки'}
           </p>
           <div className={styles.criteria__grades} role="group" aria-labelledby="review-grade-title"
             aria-describedby={error ? 'review-grade-error' : undefined}>

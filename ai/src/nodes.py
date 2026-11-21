@@ -8,14 +8,8 @@ from urllib.parse import urlparse
 import httpx
 
 from ollama import ollama_text
+from prompt_catalog import prompt as load_prompt
 from review_models import ReviewStatus
-
-GRADE_INSTRUCTIONS = (
-    "Ты проверяешь работу ученика начальной школы по критерию учителя. "
-    "Цитируй ответ ученика дословно и не подменяй его верным. "
-    "Если ответ неверный, так и напиши, рядом оставь исходную запись ученика. "
-    "Отвечай по-русски, коротко, списком."
-)
 
 
 class VisionError(RuntimeError):
@@ -107,17 +101,26 @@ def grade(prompt: str, context: str | None, criterion: str | None) -> dict[str, 
     if criterion:
         parts.append(f"Критерий: {criterion}")
     user = "\n\n".join(parts)
+    instructions = load_prompt("review.grade-list")
     try:
-        content = ollama_text(GRADE_INSTRUCTIONS, user, max_tokens=500)
+        content = ollama_text(instructions, user, max_tokens=500)
         provider = "ollama"
         steps: list[str] = ["rtx-4090", os.environ.get("OLLAMA_MODEL", "intime-qwen3-32b:latest")]
     except (RuntimeError, httpx.HTTPError, OSError, TimeoutError):
         try:
-            from yandex import complete_model
+            from yandex import GRADING_MODEL, complete_json, error_items
 
-            content = complete_model("qwen3.6-35b-a3b", GRADE_INSTRUCTIONS, user, 800)
+            verdict = complete_json(
+                GRADING_MODEL,
+                load_prompt("assist.criterion-review"),
+                user,
+                800,
+                reasoning="medium",
+                temperature=0,
+            )
+            content = "\n".join(error_items(verdict))
             provider = "yandex"
-            steps = ["fallback:ollama->yandex", "qwen3.6-35b"]
+            steps = ["fallback:ollama->yandex", GRADING_MODEL]
         except (RuntimeError, httpx.HTTPError, OSError, TimeoutError):
             content = "\n".join([
                 "Отметьте, что в работе совпало с условием, и процитируйте ответ ученика.",

@@ -182,7 +182,6 @@ export const TasksPage = memo(function TasksPage({ initialClass, initialDraft, o
           <section className={styles.rail__card}>
             <h2>Быстрые действия</h2>
             <button type="button" onClick={createTask}><OutlineIcon name="send" size={16} />Выдать задание классу<OutlineIcon name="chevron" size={16} /></button>
-            <button type="button" onClick={createTask}><OutlineIcon name="calendar" size={16} />Запланировать на дату<OutlineIcon name="chevron" size={16} /></button>
             <button type="button" onClick={() => { setTab('drafts'); clear(); }}><OutlineIcon name="folder" size={16} />Черновики<OutlineIcon name="chevron" size={16} /></button>
           </section>
           <section className={styles.rail__card}>

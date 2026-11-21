@@ -23,7 +23,7 @@ export interface ClassAssignment {
   isNew: boolean;
 }
 
-export type StudentFilter = 'active' | 'review' | 'inactive' | 'archived';
-export type StudentSort = 'name' | 'progress' | 'activity';
+export type StudentFilter = 'active' | 'review' | 'archived';
+export type StudentSort = 'name' | 'progress';
 export type StudentName = Pick<ClassStudent, 'firstName' | 'lastName'>;
 export type StudentDetails = StudentName;

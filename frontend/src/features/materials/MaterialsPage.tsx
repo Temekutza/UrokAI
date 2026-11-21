@@ -6,36 +6,60 @@ import { commitMaterialCatalog } from './catalogStorage';
 import { MaterialDialog, type MaterialDialogState, type MaterialFeedback } from './MaterialDialog';
 import { MaterialList } from './MaterialList';
 import { MaterialsMasthead } from './MaterialsMasthead';
-import type { DidacticType, Material, MaterialSort, MaterialType } from './types';
+import type { Material, MaterialSort, MaterialType } from './types';
 import styles from './MaterialsPage.module.css';
 
 const MaterialComposer = lazy(async () => ({ default: (await import('./MaterialComposer')).MaterialComposer }));
 const pageSize = 12;
-const namedGroups = ['lesson', 'presentation', 'worksheet', 'test'] as const satisfies readonly MaterialType[];
+const lectureTypes = ['presentation', 'lesson', 'worksheet'] as const satisfies readonly MaterialType[];
+const methodTypes = ['control', 'selfwork', 'test'] as const satisfies readonly MaterialType[];
+const namedGroups = [...lectureTypes, ...methodTypes] as const;
 type LibraryGroup = 'all' | (typeof namedGroups)[number] | 'other';
-const libraryGroups: readonly { id: LibraryGroup; label: string; icon: OutlineName }[] = [
-  { id: 'all', label: 'Все материалы', icon: 'folder' },
-  { id: 'lesson', label: 'Уроки', icon: 'book' },
-  { id: 'presentation', label: 'Презентации', icon: 'screen' },
-  { id: 'worksheet', label: 'Рабочие листы', icon: 'document' },
-  { id: 'test', label: 'Тесты', icon: 'test' },
-  { id: 'other', label: 'Другое', icon: 'grid' },
+const librarySections: readonly { id: string; label: string; items: readonly { id: LibraryGroup; label: string; icon: OutlineName }[] }[] = [
+  {
+    id: 'lecture',
+    label: 'Лекционные',
+    items: [
+      { id: 'presentation', label: 'Презентации', icon: 'screen' },
+      { id: 'lesson', label: 'План урока', icon: 'book' },
+      { id: 'worksheet', label: 'Рабочие листы', icon: 'document' },
+    ],
+  },
+  {
+    id: 'method',
+    label: 'Методические',
+    items: [
+      { id: 'control', label: 'Контрольные', icon: 'tasks' },
+      { id: 'selfwork', label: 'Самостоятельные', icon: 'layers' },
+      { id: 'test', label: 'Тесты', icon: 'test' },
+    ],
+  },
 ];
-const inGroup = (type: MaterialType, group: LibraryGroup) => group === 'all' || (group === 'other'
-  ? !namedGroups.some((name) => name === type) : type === group);
+const sectionOf = (item: Pick<Material, 'type' | 'title' | 'use'>): LibraryGroup => {
+  if (item.type === 'control' || (item.type === 'test' && /контрол/iu.test(item.title))) return 'control';
+  if (item.type === 'selfwork' || (item.type === 'worksheet' && item.use === 'independent')) return 'selfwork';
+  if (item.type === 'presentation' || item.type === 'lesson' || item.type === 'worksheet' || item.type === 'test') return item.type;
+  return 'other';
+};
+const inGroup = (item: Pick<Material, 'type' | 'title' | 'use'>, group: LibraryGroup) => group === 'all' || sectionOf(item) === group;
+const libraryGroup = (type: MaterialType | ''): LibraryGroup =>
+  namedGroups.find((name) => name === type) ?? 'all';
 
 export function MaterialsPage({ onUseInTask, initialType }: {
   onUseInTask: (material: Material) => void;
   classroomName: string;
-  initialType: DidacticType | '';
+  initialType: MaterialType | '';
 }) {
   const { materialCatalog: catalog, classes } = useWorkspace();
   const [storage, setStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<MaterialFilters>({ ...emptyMaterialFilters, type: initialType });
+  const [filters, setFilters] = useState<MaterialFilters>({
+    ...emptyMaterialFilters,
+    type: initialType === 'worksheet' || initialType === 'test' ? initialType : '',
+  });
   const [sort, setSort] = useState<MaterialSort>('recent');
-  const [group, setGroup] = useState<LibraryGroup>(initialType === 'worksheet' || initialType === 'test' ? initialType : 'all');
+  const [group, setGroup] = useState<LibraryGroup>(libraryGroup(initialType));
   const [view, setView] = useState<'list' | 'grid'>('list');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<MaterialDialogState | null>(null);
@@ -43,7 +67,7 @@ export function MaterialsPage({ onUseInTask, initialType }: {
   const [feedback, setFeedback] = useState<MaterialFeedback>();
   const undoing = useRef(false);
   const [undoBusy, setUndoBusy] = useState(false);
-  const visibleItems = useMemo(() => catalog.items.filter((item) => inGroup(item.type, group)), [catalog.items, group]);
+  const visibleItems = useMemo(() => catalog.items.filter((item) => inGroup(item, group)), [catalog.items, group]);
   const filtered = useMemo(() => findMaterials({ ...catalog, items: visibleItems }, { ...filters, type: '' }, query, sort), [catalog, visibleItems, filters, query, sort]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const items = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -85,14 +109,26 @@ export function MaterialsPage({ onUseInTask, initialType }: {
       <button type="button" onClick={() => { setStorage('loading'); setRetry((current) => current + 1); }}>Повторить</button>
     </div> : <div className={styles.library}>
       <nav className={styles.library__nav} aria-label="Разделы материалов">
-        {libraryGroups.map(({ id, label, icon }) => {
-          const count = catalog.items.filter((item) => inGroup(item.type, id)).length;
-          return <button key={id} type="button" aria-current={group === id ? 'page' : undefined} onClick={() => { setGroup(id); setPage(1); }}>
-            <OutlineIcon name={icon} size={18} />
-            <span>{label}</span>
-            {id === 'all' && <b>{count}</b>}
-          </button>;
-        })}
+        <button type="button" aria-current={group === 'all' ? 'page' : undefined} onClick={() => { setGroup('all'); setPage(1); }}>
+          <OutlineIcon name="folder" size={18} />
+          <span>Все материалы</span>
+          <b>{catalog.items.length}</b>
+        </button>
+        {librarySections.map((section) => (
+          <div key={section.id} className={styles.library__section}>
+            <p className={styles.library__heading}>{section.label}</p>
+            {section.items.map(({ id, label, icon }) => (
+              <button key={id} type="button" aria-current={group === id ? 'page' : undefined} onClick={() => { setGroup(id); setPage(1); }}>
+                <OutlineIcon name={icon} size={18} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+        <button type="button" aria-current={group === 'other' ? 'page' : undefined} onClick={() => { setGroup('other'); setPage(1); }}>
+          <OutlineIcon name="grid" size={18} />
+          <span>Другое</span>
+        </button>
       </nav>
       <MaterialList items={items} view={view} sort={sort} onSort={(value) => { setSort(value); setPage(1); }}
         onOpen={(id) => setDialog({ kind: 'details', id })} onMenu={(id) => setDialog({ kind: 'actions', id })}

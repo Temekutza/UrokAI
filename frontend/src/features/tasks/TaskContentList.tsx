@@ -15,7 +15,7 @@ export function TaskContentList({ kind, lines, onChange, error }: {
   error?: string | undefined;
 }) {
   const isItem = kind === 'item';
-  const title = isItem ? 'Содержание задания' : 'Критерии оценивания';
+  const title = isItem ? 'Содержание' : 'Критерии оценивания';
   const name = isItem ? 'Задание' : 'Критерий';
   const [actions, setActions] = useState<string>();
   const [dragging, setDragging] = useState<string>();

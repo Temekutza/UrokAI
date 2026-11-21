@@ -4,10 +4,12 @@ import styles from './MaterialsPage.module.css';
 
 const shortDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const typeLead: Partial<Record<MaterialType, string>> = {
-  lesson: 'Урок', presentation: 'Презентация', worksheet: 'Рабочий лист', test: 'Тест',
+  lesson: 'План урока', presentation: 'Презентация', worksheet: 'Рабочий лист',
+  control: 'Контрольная', selfwork: 'Самостоятельная', test: 'Тест',
 };
 const typeIcon: Partial<Record<MaterialType, OutlineName>> = {
-  lesson: 'book', presentation: 'screen', worksheet: 'document', test: 'test', cards: 'layers',
+  lesson: 'book', presentation: 'screen', worksheet: 'document',
+  control: 'tasks', selfwork: 'layers', test: 'test', cards: 'layers',
 };
 
 export const materialLabel = (item: Material) => {

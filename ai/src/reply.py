@@ -79,9 +79,9 @@ def local_assist(prompt: str, context: str | None = None) -> dict[str, object]:
     if not any(word in lowered for word in ("оцен", "провер")) or making:
         tool = _requested_tool(lowered)
         if tool:
-            from tools import local_card, note_missing_pictures, topic_of
+            from tools import local_card, topic_of
 
-            card = note_missing_pictures(local_card(tool, topic_of(text)), text)
+            card = local_card(tool, topic_of(text))
             card["provider"] = "local"
             if context and context.strip():
                 items = list(card["items"])

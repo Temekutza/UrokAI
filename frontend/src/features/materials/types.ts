@@ -1,6 +1,11 @@
 import type { AdaptationResult } from './adaptation';
 
-export const materialTypes = { lesson: 'План урока', presentation: 'Презентация', worksheet: 'Рабочий лист', test: 'Тест', dictation: 'Диктант', questions: 'Вопросы для повторения', cards: 'Карточки', guide: 'Методические рекомендации', spreadsheet: 'Таблица', scan: 'Скан', other: 'Другое' } as const;
+export const materialTypes = {
+  presentation: 'Презентация', lesson: 'План урока', worksheet: 'Рабочий лист',
+  control: 'Контрольная работа', selfwork: 'Самостоятельная работа', test: 'Тест',
+  dictation: 'Диктант', questions: 'Вопросы для повторения', cards: 'Карточки', guide: 'Методические рекомендации',
+  spreadsheet: 'Таблица', scan: 'Скан', other: 'Другое',
+} as const;
 export type MaterialType = keyof typeof materialTypes;
 export const didacticTypes = { worksheet: 'Рабочие листы', test: 'Тесты', cards: 'Карточки' } as const;
 export type DidacticType = keyof typeof didacticTypes;

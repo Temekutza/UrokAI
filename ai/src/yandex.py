@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import os
 import re
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import httpx
 
 from plain import plain_lines, plain_text
+from prompt_catalog import prompt as load_prompt
 
 RESPONSES_URL = "https://ai.api.cloud.yandex.net/v1/responses"
 EMBEDDINGS_URL = "https://ai.api.cloud.yandex.net/v1/embeddings"
@@ -90,6 +92,275 @@ def complete_model(name: str, instructions: str, user_text: str, max_tokens: int
         return extract_text(response.json())
 
 
+def complete_json(
+    name: str,
+    instructions: str,
+    user_text: str,
+    max_tokens: int,
+    reasoning: str = "none",
+    temperature: float = 0.3,
+) -> dict[str, Any]:
+    """JSON-ответ облачной модели. Невалидный JSON — ошибка, как у локального ollama_json."""
+    payload = {
+        "model": model_uri("gpt", name),
+        "instructions": instructions,
+        "input": user_text,
+        "temperature": temperature,
+        "max_output_tokens": max_tokens,
+        "reasoning": {"effort": reasoning},
+    }
+    with httpx.Client(timeout=180) as client:
+        response = client.post(RESPONSES_URL, headers=headers(), json=payload)
+        response.raise_for_status()
+    body = response.json()
+    if not isinstance(body, dict) or body.get("status") == "failed":
+        raise RuntimeError("Модель не ответила")
+    return _json_object(extract_text(body), "Модель")
+
+
+VISION_MODEL = "qwen3.6-35b-a3b"
+TASK_MODEL = VISION_MODEL
+DRILL_MODEL = "aliceai-llm-flash"
+ART_MODEL = "aliceai-image-art-3.0"
+VISION_MAX_SIDE = 2048
+
+
+def _vision_image(image_base64: str) -> str:
+    from io import BytesIO
+
+    from PIL import Image
+
+    with Image.open(BytesIO(base64.b64decode(image_base64))) as source:
+        image = source.convert("RGB")
+    image.thumbnail((VISION_MAX_SIDE, VISION_MAX_SIDE))
+    output = BytesIO()
+    image.save(output, format="JPEG", quality=90)
+    return base64.b64encode(output.getvalue()).decode("ascii")
+
+
+def _json_object(text: str, who: str = "Модель распознавания") -> dict[str, Any]:
+    import json
+
+    start = text.find("{")
+    end = text.rfind("}")
+    if start < 0 or end <= start:
+        raise RuntimeError(f"{who} не вернула JSON")
+    try:
+        body = json.loads(text[start : end + 1])
+    except ValueError as error:
+        raise RuntimeError(f"{who} вернула невалидный JSON") from error
+    if not isinstance(body, dict):
+        raise RuntimeError(f"{who} вернула не JSON-объект")
+    return body
+
+
+def _vision_call(image_base64: str, instructions: str, user_text: str, max_tokens: int) -> dict[str, Any]:
+    payload = {
+        "model": model_uri("gpt", VISION_MODEL),
+        "instructions": instructions,
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": user_text},
+                    {
+                        "type": "input_image",
+                        "image_url": f"data:image/jpeg;base64,{_vision_image(image_base64)}",
+                    },
+                ],
+            }
+        ],
+        "temperature": 0,
+        "max_output_tokens": max_tokens,
+        "reasoning": {"effort": "none"},
+    }
+    with httpx.Client(timeout=180) as client:
+        response = client.post(RESPONSES_URL, headers=headers(), json=payload)
+        response.raise_for_status()
+    body = response.json()
+    if not isinstance(body, dict) or body.get("status") == "failed":
+        raise RuntimeError("Модель распознавания Яндекса не ответила")
+    return _json_object(extract_text(body))
+
+
+def recognize_vision(image_base64: str, prompt: str) -> dict[str, Any]:
+    """Read a page with the multimodal Qwen in AI Studio.
+
+    The model reads handwriting well but invents evenly spaced boxes, so only
+    the text is kept; the page is not marked up from these blocks.
+    """
+    parsed = _vision_call(
+        image_base64,
+        prompt,
+        "Распознай страницу. Одна строка тетради — один блок. Ответ только JSON.",
+        4000,
+    )
+    raw_blocks = parsed.get("blocks")
+    blocks = [
+        {
+            "text": str(item.get("text") or "").strip(),
+            "confidence": item.get("confidence"),
+            "alternatives": item.get("alternatives") or [],
+        }
+        for item in (raw_blocks if isinstance(raw_blocks, list) else [])
+        if isinstance(item, dict)
+        and str(item.get("text") or "").strip()
+        and str(item.get("text")).strip().upper() not in {"UNCERTAIN", "UNREADABLE"}
+    ]
+    return {
+        "blocks": blocks,
+        "unreadable": parsed.get("unreadable") is True,
+        "_source_engine": f"{VISION_MODEL}-ai-studio",
+        "steps": [f"vision:{VISION_MODEL}"],
+    }
+
+
+def vision_json(image_base64: str, instructions: str, user_text: str, max_tokens: int = 4000) -> dict[str, Any]:
+    """Qwen 3.6 читает фото страницы и возвращает JSON задач."""
+    return _vision_call(image_base64, instructions, user_text, max_tokens)
+
+
+def cloud_page_text(image_base64: str) -> str:
+    body = recognize_vision(image_base64, load_prompt("documents.verbatim"))
+    rows = [
+        str(block.get("text") or "").strip()
+        for block in body.get("blocks") or []
+        if isinstance(block, dict)
+    ]
+    text = "\n".join(row for row in rows if row)
+    if not text.strip():
+        raise RuntimeError("Модель не прочитала фото")
+    return text.strip()
+
+
+_HARD = re.compile(
+    r"(?iu)(?<![а-яё])(?:повышен\w*|олимпиад\w*|докажи\w*|пошагов\w*|"
+    r"математик\w*|уравнен\w*|дроб\w*|процент\w*|геометр\w*|алгебр\w*|арифмет\w*)(?![а-яё])"
+)
+_DRILL = re.compile(
+    r"(?iu)(?:(?<![а-яё])(?:тренаж[её]р\w*|домашн\w*|вариант\w*)(?![а-яё])|"
+    r"прост\w+\s+задач\w*|много\s+задач|\d+\s+задач)"
+)
+_PHOTO_TASKS = re.compile(r"(?iu)составь|параграф|в том же стиле")
+_CHECK = re.compile(r"(?iu)проверь|проверк|оцени|ошибк")
+
+
+def is_hard(prompt: str) -> bool:
+    return bool(_HARD.search(prompt or ""))
+
+
+def is_drill(prompt: str) -> bool:
+    return bool(_DRILL.search(prompt or ""))
+
+
+def cloud_job(
+    prompt: str,
+    tool: str | None = None,
+    *,
+    has_image: bool = False,
+    criterion: str | None = None,
+) -> str:
+    """Куда вести облачный запрос: photo-tasks, photo-check, photo-read, hard, drill, tasks, check, text."""
+    text = prompt or ""
+    if has_image and _PHOTO_TASKS.search(text):
+        return "photo-tasks"
+    if tool in ("lesson", "presentation"):
+        return "text"
+    if tool in ("test", "worksheet"):
+        if is_hard(text):
+            return "hard"
+        if is_drill(text):
+            return "drill"
+        return "tasks"
+    if has_image and (criterion or _CHECK.search(text)):
+        return "photo-check"
+    if has_image:
+        return "photo-read"
+    if criterion or _CHECK.search(text):
+        return "check"
+    return "text"
+
+
+def error_items(body: dict[str, Any]) -> list[str]:
+    """Строки чата из вердикта: цитата, что не так, как должно быть."""
+    items: list[str] = []
+    grade = body.get("suggested_grade")
+    if isinstance(grade, int) and not isinstance(grade, bool) and 1 <= grade <= 5:
+        items.append(f"Оценка: {grade}")
+    issues = body.get("issues")
+    if isinstance(issues, list):
+        for issue in issues:
+            if not isinstance(issue, dict):
+                continue
+            quote = " ".join(str(issue.get("student_evidence") or "").split())
+            explanation = " ".join(str(issue.get("explanation") or "").split())
+            expected = " ".join(str(issue.get("expected_result") or "").split())
+            parts = [part for part in (quote, explanation, expected) if part]
+            if parts:
+                items.append(" — ".join(parts))
+    if items:
+        return items
+    raise RuntimeError("Модель не назвала ошибки")
+
+
+def verify_tasks(generated: dict[str, Any]) -> dict[str, Any]:
+    import json
+
+    checked = complete_json(
+        GRADING_MODEL,
+        load_prompt("tools.verify"),
+        json.dumps(generated, ensure_ascii=False),
+        4000,
+        reasoning="medium",
+        temperature=0,
+    )
+    original = [item for item in generated.get("tasks") or [] if isinstance(item, dict)]
+    updates = [item for item in checked.get("tasks") or [] if isinstance(item, dict)]
+    if not original and not updates:
+        raise RuntimeError("Проверка не вернула задачи")
+    if not updates:
+        raise RuntimeError("Проверка не вернула задачи")
+    if len(updates) == len(original) and original:
+        tasks = updates
+    elif original:
+        tasks = []
+        for index, item in enumerate(original):
+            if index >= len(updates):
+                tasks.append(item)
+                continue
+            patch = {
+                key: value
+                for key, value in updates[index].items()
+                if value not in ("", None, [])
+            }
+            tasks.append({**item, **patch})
+    else:
+        tasks = updates
+    title = checked.get("title") or generated.get("title") or ""
+    return {"title": title, "tasks": tasks}
+
+
+GRADING_MODEL = "deepseek-v4.1-flash"
+
+
+def grade_json(instructions: str, user_text: str) -> dict[str, Any]:
+    payload = {
+        "model": model_uri("gpt", GRADING_MODEL),
+        "instructions": instructions,
+        "input": user_text,
+        "temperature": 0,
+        "max_output_tokens": 6000,
+        "reasoning": {"effort": "medium"},
+    }
+    with httpx.Client(timeout=180) as client:
+        response = client.post(RESPONSES_URL, headers=headers(), json=payload)
+        response.raise_for_status()
+    body = response.json()
+    if not isinstance(body, dict) or body.get("status") == "failed":
+        raise RuntimeError("Модель оценивания Яндекса не ответила")
+    return _json_object(extract_text(body))
+
+
 def embed(text: str, kind: str) -> list[float]:
     model = "text-embeddings-v2-doc" if kind == "doc" else "text-embeddings-v2-query"
     payload = {"model": model_uri("emb", model), "input": text}
@@ -149,6 +420,98 @@ def _annotation(body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(annotation, dict):
         raise RuntimeError("OCR не вернул textAnnotation")
     return annotation
+
+
+def art_image(body: dict[str, Any]) -> bytes | None:
+    if not body.get("done"):
+        return None
+    error = body.get("error")
+    if error:
+        message = error.get("message") if isinstance(error, dict) else str(error)
+        raise RuntimeError(str(message or "YandexART не нарисовал картинку"))
+    response = body.get("response") if isinstance(body.get("response"), dict) else {}
+    encoded = response.get("image") if isinstance(response, dict) else None
+    if not isinstance(encoded, str) or not encoded.strip():
+        raise RuntimeError("YandexART не вернул изображение")
+    return base64.b64decode(encoded)
+
+
+_PICTURE_COMMAND = re.compile(
+    r"(?iu)^(?:пожалуйста[, ]+)?"
+    r"(?:сгенерир\w*|нарисуй(?:те)?|создай(?:те)?|сделай(?:те)?|подготов\w*)"
+    r"(?:\s+мне)?"
+    r"(?:\s+(?:картинк\w*|изображени\w*|иллюстраци\w*|рисунок|фото\w*))?"
+    r"[\s,:.—-]*"
+)
+_PICTURE_ABOUT = re.compile(r"(?iu)^(?:на|про|для|по)\s+")
+
+
+def picture_subject(prompt: str) -> str:
+    text = " ".join(prompt.split()).strip()
+    rest = _PICTURE_COMMAND.sub("", text, count=1).strip()
+    rest = _PICTURE_ABOUT.sub("", rest, count=1).strip(" .")
+    return rest or text
+
+
+def picture_title(prompt: str) -> str:
+    subject = picture_subject(prompt)
+    if not subject:
+        return "Иллюстрация"
+    return (subject[:1].upper() + subject[1:])[:80]
+
+
+def picture_brief(prompt: str) -> str:
+    subject = picture_subject(prompt)[:320]
+    return load_prompt("images.school", subject=subject)[:500]
+
+
+def _art_client() -> Any:
+    """Клиент картинок Alice ART. Поднимается вместе с AI-сервисом, отдельный процесс не нужен."""
+    from openai import OpenAI
+
+    return OpenAI(
+        api_key=api_key(),
+        base_url="https://ai.api.cloud.yandex.net/v1",
+        project=folder_id(),
+        default_headers={"OpenAI-Project": folder_id()},
+        timeout=120,
+    )
+
+
+def _image_bytes(result: Any) -> bytes:
+    data = getattr(result, "data", None) or []
+    if not data:
+        raise RuntimeError("Alice ART не вернул изображение")
+    first = data[0]
+    encoded = getattr(first, "b64_json", None)
+    if encoded is None and isinstance(first, dict):
+        encoded = first.get("b64_json")
+    if not isinstance(encoded, str) or not encoded.strip():
+        raise RuntimeError("Alice ART не вернул изображение")
+    return base64.b64decode(encoded)
+
+
+def draw(prompt: str) -> bytes:
+    text = " ".join(prompt.split())[:500]
+    if not text:
+        raise RuntimeError("Пустой запрос на иллюстрацию")
+    try:
+        result = _art_client().images.generate(
+            model=model_uri("art", ART_MODEL),
+            prompt=text,
+            size="1024x1024",
+            response_format="b64_json",
+        )
+    except Exception as error:
+        status = getattr(error, "status_code", None)
+        if isinstance(status, int):
+            request = httpx.Request("POST", "https://ai.api.cloud.yandex.net/v1/images/generations")
+            response = httpx.Response(status, request=request)
+            raise httpx.HTTPStatusError(str(error), request=request, response=response) from error
+        if isinstance(error, (RuntimeError, OSError, httpx.HTTPError)):
+            raise
+        raise RuntimeError("Alice ART не нарисовал картинку") from error
+    return _image_bytes(result)
 
 
 def recognize(image_base64: str, mime: str) -> str:
@@ -389,49 +752,41 @@ def yandex_assist(
     exercises: list[str] | None = None,
 ) -> dict[str, object]:
     steps: list[str] = []
+    job = cloud_job(prompt, has_image=bool(image_base64), criterion=criterion)
     source = prompt if not context else f"{prompt}\n\nКонтекст: {context}"
-    if image_base64:
-        source = recognize(image_base64, image_mime or "jpeg")
-        steps.append("ocr:handwritten")
-        source = complete_model(
-            "qwen3.6-35b-a3b",
-            "Верни только JSON с полями номер_задания, условие, ответ_ученика, "
-            "флаг_неразборчиво, что_именно_неразборчиво. Без критерия и без оценки. "
-            "Неразборчивое не додумывай.",
-            source,
-            1500,
-        )
-        steps.append("qwen3.6-35b")
+    if image_base64 and job != "photo-tasks":
+        try:
+            seen = cloud_page_text(image_base64)
+            steps.append(f"vision:{VISION_MODEL}")
+        except (RuntimeError, OSError, httpx.HTTPError, ValueError):
+            seen = recognize(image_base64, image_mime or "jpeg")
+            steps.append("ocr:handwritten")
+        source = f"{source}\n\nТекст с фото:\n{seen}"
     found: list[str] = []
     if examples:
         found = nearest(source, examples, 2)
         steps.append("text-embeddings-v2")
-    if criterion or image_base64:
+    if job in ("check", "photo-check") or criterion:
         review_input = source
         if criterion:
             review_input += f"\n\nКритерий:\n{criterion}"
         if found:
             review_input += "\n\nПохожие примеры:\n" + "\n".join(found)
-        review = complete_model(
-            "deepseek-v4.1-flash",
-            "Сверь ответ с критерием. По каждому пункту напиши, что верно и что нет, "
-            "объясни ошибку и предложи балл. Ответ ученика не переписывай.",
+        verdict = complete_json(
+            GRADING_MODEL,
+            load_prompt("assist.criterion-review"),
             review_input,
             1500,
+            reasoning="medium",
+            temperature=0,
         )
-        steps.append("deepseek-v4.1-flash")
-        items = lines(review)
+        steps.append(GRADING_MODEL)
+        items = error_items(verdict)
         title = "Разбор работы"
     else:
         answer = complete_model(
-            "qwen3.6-35b-a3b",
-            "Ты помощник учителя. Отвечай по-русски и сразу делай то, что просят: "
-            "урок, тест, лист, презентацию, проверку или ответ на вопрос. "
-            "Если деталь не указана, выбери разумный школьный вариант, назови его одной фразой и всё равно сделай работу. "
-            "Уточнение можно добавить только последней строкой, после готового результата. "
-            "Формат: короткий заголовок и 3–5 пунктов. "
-            "Пиши обычным русским текстом, как учитель в тетради: дроби через косую черту (1/2), "
-            "варианты с букв а), б), в). Без markdown, звёздочек, решёток, долларов и LaTeX.",
+            TASK_MODEL,
+            load_prompt("assist.teacher"),
             source,
             1500,
         )
@@ -440,8 +795,8 @@ def yandex_assist(
         title = "Ответ помощника"
     if exercises:
         picked = complete_model(
-            "aliceai-llm-flash",
-            "Выбери 2–3 упражнения из списка и коротко объясни, зачем каждое. Не придумывай новые.",
+            DRILL_MODEL,
+            load_prompt("assist.pick-exercises"),
             f"{source}\n\nУпражнения:\n" + "\n".join(exercises),
             800,
         )

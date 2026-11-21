@@ -11,7 +11,7 @@ import { homeTools, type HomeTool, type HomeToolCard } from './homeAssistant';
 
 export type ChatView =
   | { id: string; role: 'user'; text: string }
-  | { id: string; role: 'assistant'; title: string; items: string[]; tool: HomeTool; provider: string; elapsedMs: number; notice?: string }
+  | { id: string; role: 'assistant'; title: string; items: string[]; tool: HomeTool; provider: string; elapsedMs: number; notice?: string; image?: string }
   | { id: string; role: 'card'; card: HomeToolCard; elapsedMs: number };
 
 export type OpenedChat = ChatSummary & { messages: ChatView[] };
@@ -74,7 +74,11 @@ export function toChatView(record: ChatRecord): ChatView | null {
       provider: record.provider,
       elapsedMs: record.elapsedMs,
     };
-    return record.notice ? { ...view, notice: record.notice } : view;
+    return {
+      ...view,
+      ...(record.notice ? { notice: record.notice } : {}),
+      ...(record.image ? { image: record.image } : {}),
+    };
   }
   return { id: record.id, role: 'card', card: record.card, elapsedMs: record.elapsedMs };
 }

@@ -29,10 +29,11 @@ def test_documents_proxy(monkeypatch) -> None:
 
 def test_compose_forwards_slides(monkeypatch) -> None:
     headers = auth_headers(client)
-    def fake(uploads, prompt, provider, slides=None):
+    def fake(uploads, prompt, provider, slides=None, draw=False):
         assert uploads == []
         assert prompt == "Дроби"
         assert slides.startswith("{")
+        assert draw is False
         return b"PK", "attachment; filename=urokai.pptx; filename*=UTF-8''%D0%94%D1%80%D0%BE%D0%B1%D0%B8.pptx"
 
     monkeypatch.setattr(documents_route, "forward_compose", fake)
@@ -40,6 +41,26 @@ def test_compose_forwards_slides(monkeypatch) -> None:
         "/compose",
         headers=headers,
         data={"prompt": "Дроби", "slides": '{"title":"Дроби","slides":[]}'},
+    )
+    assert response.status_code == 200
+    assert response.content == b"PK"
+
+
+def test_compose_forwards_a_draw_request(monkeypatch) -> None:
+    headers = auth_headers(client)
+
+    def fake(uploads, prompt, provider, slides=None, draw=False):
+        assert uploads == []
+        assert prompt == "Вулканы"
+        assert draw is True
+        assert slides
+        return b"PK", "attachment; filename=urokai.pptx"
+
+    monkeypatch.setattr(documents_route, "forward_compose", fake)
+    response = client.post(
+        "/compose",
+        headers=headers,
+        data={"prompt": "Вулканы", "slides": '{"title":"Вулканы","slides":[]}', "draw": "1"},
     )
     assert response.status_code == 200
     assert response.content == b"PK"

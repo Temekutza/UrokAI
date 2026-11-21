@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from io import BytesIO
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -10,19 +11,22 @@ from urllib.parse import quote
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 import base64
+from pathlib import Path
 
-from documents import photo_text, read_document
+from documents import IMAGE_SUFFIXES, photo_text, read_document
 from fallback import attempt
 from nodes import embed, grade, node_status, recognize, recommend
-from ollama import ollama_assist
+from diffusion import diffusion_image
+from ollama import ollama_assist, ollama_image
 from reply import local_assist
 from review import MAX_PAGES, render_pdf_pages, review_submission
-from slides import build_presentation, render_deck, slides_from_payload
-from tools import run_tool
-from yandex import yandex_assist
+from slides import build_presentation, illustrate, render_deck, slides_from_payload, wants_drawing
+from tools import clarification_text, cloud_task_card, run_tool, topic_of
+from yandex import cloud_job, draw, picture_brief, picture_title, yandex_assist
 
 load_dotenv()
 
@@ -151,6 +155,16 @@ def recommend_materials(body: RecommendRequest) -> dict[str, object]:
     return _node_call(lambda: recommend(body.prompt, body.context))
 
 
+def _teacher_source(prompt: str, context: str | None) -> str:
+    """Тема и класс берутся из слов учителя, не из предыдущих ответов модели."""
+    parts = [prompt]
+    if context:
+        for line in context.splitlines():
+            if line.startswith("Учитель:"):
+                parts.append(line.split(":", 1)[-1])
+    return "\n".join(parts)
+
+
 def _with_photo(context: str | None, image_base64: str, mime: str | None, prefer: str) -> str:
     prefix = context.strip() if context else ""
     try:
@@ -164,15 +178,30 @@ def _with_photo(context: str | None, image_base64: str, mime: str | None, prefer
 @app.post("/v1/assist")
 def assist(body: AssistRequest) -> dict[str, object]:
     mode = chosen(body)
-    context = _with_photo(body.context, body.image_base64, body.image_mime, mode) if body.image_base64 else body.context
+
+    if body.tool:
+        question = clarification_text(body.tool, _teacher_source(body.prompt, body.context))
+        if question:
+            raise HTTPException(status_code=422, detail=question)
 
     def run(candidate: str) -> dict[str, object]:
+        context = body.context
+        image = None
+        if body.image_base64:
+            if candidate == "yandex":
+                image = body.image_base64
+            else:
+                context = _with_photo(body.context, body.image_base64, body.image_mime, candidate)
         if body.tool:
-            return run_tool(candidate, body.tool, body.prompt, context)
+            return run_tool(candidate, body.tool, body.prompt, context, image_base64=image)
         if candidate == "yandex":
+            if image and cloud_job(body.prompt, has_image=True) == "photo-tasks":
+                return cloud_task_card("test", body.prompt, context, topic_of(body.prompt), image_base64=image)
             return yandex_assist(
                 body.prompt,
                 context,
+                image_base64=image,
+                image_mime=body.image_mime,
                 criterion=body.criterion,
                 examples=body.examples,
                 exercises=body.exercises,
@@ -197,7 +226,7 @@ def _answer(mode: str, prompt: str, context: str, criterion: str | None) -> dict
     return local_assist(prompt, context)
 
 
-async def _read_uploads(files: list[UploadFile], prefer: str) -> tuple[str, list[str], list[tuple[str, str]]]:
+def _read_named(files: list[tuple[str, bytes]], prefer: str) -> tuple[str, list[str], list[tuple[str, str]]]:
     if not files:
         raise HTTPException(status_code=415, detail="Прикрепите файл")
     if len(files) > 8:
@@ -205,9 +234,7 @@ async def _read_uploads(files: list[UploadFile], prefer: str) -> tuple[str, list
     labeled: list[str] = []
     sources: list[tuple[str, str]] = []
     steps: list[str] = []
-    for upload in files:
-        data = await upload.read()
-        name = upload.filename or "файл"
+    for name, data in files:
         try:
             extracted = read_document(name, data, prefer)
         except ValueError as error:
@@ -228,7 +255,35 @@ async def documents(
     criterion: str = Form(""),
 ) -> dict[str, object]:
     mode = provider or default_provider()
-    text, steps, _sources = await _read_uploads(file, mode)
+    if not file:
+        raise HTTPException(status_code=415, detail="Прикрепите файл")
+    if len(file) > 8:
+        raise HTTPException(status_code=415, detail="Можно прикрепить не больше 8 файлов")
+    named = [(upload.filename or "файл", await upload.read()) for upload in file]
+    question = prompt.strip()
+    if (
+        mode == "yandex"
+        and question
+        and len(named) == 1
+        and Path(named[0][0]).suffix.lower() in IMAGE_SUFFIXES
+        and cloud_job(question, has_image=True) == "photo-tasks"
+    ):
+        try:
+            card = cloud_task_card(
+                "test",
+                question,
+                None,
+                topic_of(question),
+                image_base64=base64.b64encode(named[0][1]).decode("ascii"),
+            )
+        except (RuntimeError, OSError, httpx.HTTPError):
+            card = None
+        if card:
+            card["filename"] = named[0][0]
+            card["kind"] = "document"
+            card.setdefault("text", "")
+            return card
+    text, steps, _sources = _read_named(named, mode)
     result: dict[str, object] = {
         "filename": file[0].filename or "",
         "kind": "documents" if len(file) > 1 else "document",
@@ -253,11 +308,71 @@ async def documents(
     return result
 
 
+class DrawRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=1000)
+    provider: Literal["ollama", "yandex", "local"] | None = None
+
+    @field_validator("prompt")
+    @classmethod
+    def prompt_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("prompt is empty")
+        return stripped
+
+
+def _draw_failure(error: Exception) -> str:
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None)
+    if status == 403:
+        return (
+            "Ключ Яндекса не может рисовать картинки. "
+            "Нужна роль ai.imageGeneration.user и область ключа yc.ai.imageGeneration.execute."
+        )
+    if isinstance(error, RuntimeError) and str(error).strip():
+        return str(error)
+    return "Не удалось нарисовать картинку"
+
+
+def _chat_jpeg(data: bytes) -> bytes:
+    image = Image.open(BytesIO(data))
+    if image.mode not in ("RGB", "L"):
+        image = image.convert("RGB")
+    image.thumbnail((768, 768))
+    output = BytesIO()
+    image.save(output, format="JPEG", quality=80)
+    return output.getvalue()
+
+
+def _local_picture(prompt: str) -> bytes:
+    try:
+        return ollama_image(prompt)
+    except RuntimeError as error:
+        if "не установлена" not in str(error):
+            raise
+    return diffusion_image(prompt)
+
+
+@app.post("/v1/draw")
+def draw_picture(body: DrawRequest) -> dict[str, str]:
+    painter = _local_picture if body.provider in ("ollama", "local") else draw
+    try:
+        image = _chat_jpeg(painter(picture_brief(body.prompt)))
+    except (RuntimeError, OSError, httpx.HTTPError) as error:
+        raise HTTPException(status_code=503, detail=_draw_failure(error)) from error
+    return {"title": picture_title(body.prompt), "image": base64.b64encode(image).decode("ascii")}
+
+
+def _asked_to_draw(prompt: str, flag: str) -> bool:
+    return flag.strip().lower() in {"1", "true", "yes", "on"} or wants_drawing(prompt)
+
+
 @app.post("/v1/compose")
 async def compose(
     prompt: str = Form(...),
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
     slides: str = Form(""),
+    draw: str = Form(""),
     file: list[UploadFile] = File(default=[]),
 ) -> Response:
     if len(file) > 8:
@@ -266,14 +381,21 @@ async def compose(
     for upload in file:
         uploads.append((upload.filename or "файл", await upload.read()))
     mode = provider or default_provider()
+    asked = _asked_to_draw(prompt, draw)
+    steps = "slides"
+    illustrate.source = ""
     try:
         if slides.strip() and not uploads:
             title, deck = slides_from_payload(slides)
+            deck = illustrate(deck, mode, draw=asked)
             payload = render_deck(title, deck)
         elif not uploads:
             raise HTTPException(status_code=415, detail="Прикрепите файл")
         else:
-            payload, title = build_presentation(mode, prompt.strip(), uploads)
+            payload, title = build_presentation(mode, prompt.strip(), uploads, pictures=True, draw=asked)
+        source = getattr(illustrate, "source", "")
+        if source:
+            steps = f"slides,{source}"
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except RuntimeError as error:
@@ -284,6 +406,6 @@ async def compose(
         media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         headers={
             "Content-Disposition": f"attachment; filename=urokai.pptx; filename*=UTF-8''{download}",
-            "X-UrokAI-Steps": "slides",
+            "X-UrokAI-Steps": steps,
         },
     )

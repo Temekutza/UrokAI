@@ -1,0 +1,142 @@
+{
+  "prompts": [
+    {
+      "id": "shared.style",
+      "version": "style-v1",
+      "file": "shared/style.txt",
+      "append_style": false
+    },
+    {
+      "id": "review.recognition",
+      "version": "recognition-v3",
+      "file": "review/recognition.txt",
+      "append_style": false
+    },
+    {
+      "id": "review.grading",
+      "version": "grading-v3",
+      "file": "review/grading.txt",
+      "append_style": false
+    },
+    {
+      "id": "review.grade-list",
+      "version": "grade-list-v1",
+      "file": "review/grade-list.txt",
+      "append_style": false
+    },
+    {
+      "id": "assist.teacher",
+      "version": "teacher-v5",
+      "file": "assist/teacher.txt",
+      "append_style": false
+    },
+    {
+      "id": "assist.numeric-grade",
+      "version": "numeric-grade-v1",
+      "file": "assist/numeric-grade.txt",
+      "append_style": false
+    },
+    {
+      "id": "assist.transcribe-json",
+      "version": "transcribe-json-v1",
+      "file": "assist/transcribe-json.txt",
+      "append_style": false
+    },
+    {
+      "id": "assist.criterion-review",
+      "version": "criterion-review-v1",
+      "file": "assist/criterion-review.txt",
+      "append_style": false
+    },
+    {
+      "id": "assist.pick-exercises",
+      "version": "pick-exercises-v1",
+      "file": "assist/pick-exercises.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.lesson",
+      "version": "lesson-v3",
+      "file": "tools/lesson.txt",
+      "append_style": true
+    },
+    {
+      "id": "tools.test",
+      "version": "test-v4",
+      "file": "tools/test.txt",
+      "append_style": true
+    },
+    {
+      "id": "tools.test-key",
+      "version": "test-key-v1",
+      "file": "tools/test-key.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.task-json",
+      "version": "task-json-v1",
+      "file": "tools/task-json.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.task-hard",
+      "version": "task-hard-v1",
+      "file": "tools/task-hard.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.task-drill",
+      "version": "task-drill-v1",
+      "file": "tools/task-drill.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.task-from-photo",
+      "version": "task-from-photo-v1",
+      "file": "tools/task-from-photo.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.verify",
+      "version": "verify-v1",
+      "file": "tools/verify.txt",
+      "append_style": false
+    },
+    {
+      "id": "tools.worksheet",
+      "version": "worksheet-v3",
+      "file": "tools/worksheet.txt",
+      "append_style": true
+    },
+    {
+      "id": "tools.presentation",
+      "version": "presentation-v4",
+      "file": "tools/presentation.txt",
+      "append_style": true
+    },
+    {
+      "id": "documents.verbatim",
+      "version": "verbatim-v1",
+      "file": "documents/verbatim.txt",
+      "append_style": false
+    },
+    {
+      "id": "documents.slides-refresh",
+      "version": "slides-refresh-v2",
+      "file": "documents/slides-refresh.txt",
+      "append_style": false
+    },
+    {
+      "id": "images.school",
+      "version": "school-image-v1",
+      "file": "images/school.txt",
+      "append_style": false
+    },
+    {
+      "id": "images.slide",
+      "version": "slide-image-v1",
+      "file": "images/slide.txt",
+      "append_style": false
+    }
+  ]
+}

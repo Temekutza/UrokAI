@@ -122,6 +122,8 @@ button.stat:hover { border-color: #bcb0d4; }
   min-height: 44px;
   margin: 0 5px 27px;
 }
+.roster__title { flex: 1 1 220px; min-width: 0; }
+.roster__subjects { margin: 4px 0 0; color: #626078; font-size: 14px; line-height: 1.35; }
 .roster__toolbar { display: flex; flex: 1 1 470px; justify-content: flex-end; gap: 12px; min-width: 0; max-width: 570px; }
 .roster__search {
   display: flex;
@@ -169,10 +171,10 @@ button.stat:hover { border-color: #bcb0d4; }
   font-size: 15px;
   line-height: 1.25;
 }
-.roster__colNumber { width: 5%; }
-.roster__colName { width: 26.5%; }
-.roster__colProgress { width: 20.5%; }
-.roster__colMetric { width: 12.25%; }
+.roster__colNumber { width: 6%; }
+.roster__colName { width: 38%; }
+.roster__colProgress { width: 28%; }
+.roster__colMetric { width: 14%; }
 .roster__colActions { width: 34px; }
 .roster__table th, .roster__table td { padding: 0 5px; text-align: left; }
 .roster__table th:first-child, .roster__table td:first-child { padding-left: 10px; }
@@ -261,7 +263,6 @@ button.stat:hover { border-color: #bcb0d4; }
   text-align: center;
 }
 .roster__metric svg { flex: none; color: #57546e; }
-.roster__activity { color: #4d4965; font-size: 14px; }
 .roster__table .roster__actions { padding: 0; }
 .roster__actions button { width: 34px; height: 44px; }
 .roster__actions button span {
@@ -300,41 +301,20 @@ button.stat:hover { border-color: #bcb0d4; }
 }
 .feedback button:last-child { margin-left: auto; min-width: 35px; font-size: 20px; }
 
-.dialog[data-screen] {
-  width: calc(100vw - 48px);
-  height: calc(100dvh - 48px);
-  max-width: none;
-  max-height: none;
-}
-.dialog[data-screen] .dialog__header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #faf8fc;
-}
-.dialog[data-screen] .dialog__header button {
-  width: 44px;
-  height: 44px;
-  font-size: 28px;
-  line-height: 1;
-}
 .dialog__review {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  padding: 0 16px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #efe8fb;
   color: #3a275c;
   font: inherit;
   font-weight: 680;
+  text-align: left;
 }
-.dialog__review b { font-size: 22px; }
-.dialog__list button em { font-style: normal; font-weight: 720; }
-.dialog__progress { display: flex; align-items: center; gap: 12px; }
-.dialog__progress progress { flex: 1; height: 10px; }
+.dialog__review:hover { background: #e6dcf6; }
+.dialog__stats { color: #615a75; font-size: 14px; }
+.dialog__list button em { flex: none; font-style: normal; font-weight: 720; }
 .dialog {
   width: min(490px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -347,7 +327,7 @@ button.stat:hover { border-color: #bcb0d4; }
   color: #17172e;
 }
 .dialog::backdrop { background: #221a414f; }
-.dialog__body { display: grid; gap: 16px; padding: 22px; }
+.dialog__body { display: grid; gap: 12px; padding: 18px; }
 .dialog__header { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .dialog h2, .dialog h3, .dialog p { margin: 0; }
 .dialog h2 { font-size: 23px; letter-spacing: -.03em; }
@@ -355,8 +335,9 @@ button.stat:hover { border-color: #bcb0d4; }
 .dialog p { color: #565268; line-height: 1.5; }
 .dialog__header button { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; background: #f0edf5; color: #211d39; font-size: 22px; }
 .dialog__student { display: flex; align-items: center; gap: 12px; }
-.dialog__student .avatar { width: 56px; height: 56px; font-size: 17px; }
-.dialog__student strong { font-size: 20px; overflow-wrap: anywhere; }
+.dialog__student .avatar { width: 42px; height: 42px; font-size: 14px; }
+.dialog__student strong { font-size: 17px; overflow-wrap: anywhere; }
+.dialog__student p { font-size: 14px; }
 .dialog__metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; }
 .dialog__metrics > div { min-width: 0; padding: 9px 11px; border-radius: 10px; background: #f0edf5; }
 .dialog__metrics > div:last-child { grid-column: 1 / -1; }
@@ -395,7 +376,6 @@ button.stat:hover { border-color: #bcb0d4; }
   .roster__table thead th { font-size: var(--font-size-min); }
   .roster__student { gap: 8px; font-size: 15px; }
   .roster__student .avatar { width: 37px; height: 37px; }
-  .roster__activity { font-size: var(--font-size-min); }
 }
 
 @media (max-width: 1290px) {
@@ -415,9 +395,9 @@ button.stat:hover { border-color: #bcb0d4; }
   .masthead { flex-wrap: wrap; gap: 10px; }
   .summary { gap: 16px; }
   .summary__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .roster__colName { width: 25%; }
-  .roster__colMetric { width: 12%; }
-  .roster__colProgress { width: 19%; }
+  .roster__colName { width: 36%; }
+  .roster__colMetric { width: 16%; }
+  .roster__colProgress { width: 24%; }
   .roster__table { font-size: var(--font-size-min); }
   .roster__student { font-size: var(--font-size-min); }
   .roster__student .avatar { width: 30px; height: 30px; }

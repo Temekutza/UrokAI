@@ -1,11 +1,8 @@
-import { demoDate } from '../../shared/demoDate';
-import { comparisonCriteria, comparisonQuestions } from './mockTasks';
+import { comparisonQuestions } from './mockTasks';
 import { gradeOf } from '../sections/school';
-import { defaultCriteria, type TaskDraft, type TaskRequest, type TaskTemplate, type TaskType } from './types';
+import { type TaskDraft, type TaskRequest, type TaskTemplate, type TaskType } from './types';
 
 const comparisonTopic = /сравнен\p{L}*\s+дроб/iu;
-const suggestedDate = new Date(Date.parse(demoDate) + 5 * 86_400_000).toISOString().slice(0, 10);
-
 const instructions: Record<TaskType, string> = {
   homework: 'Запишите ответы и поясните ход выполнения.',
   test: 'Ответьте на каждый вопрос. Для заданий с объяснением сформулируйте краткий ответ.',
@@ -15,8 +12,7 @@ const instructions: Record<TaskType, string> = {
 
 function createDraft(request: TaskRequest, title: string, description: string): TaskDraft {
   const { className, subject, type, level } = request;
-  const criteria = type === 'test' ? ['Дан ответ на каждый вопрос', 'Ответы соответствуют формулировкам вопросов'] : defaultCriteria;
-  return { title, topic: request.topic || title, description, className, subject, type, level, criteria: [...criteria], dueDate: suggestedDate, status: 'draft' };
+  return { title, topic: request.topic || title, description, className, subject, type, level, criteria: [], dueDate: '', status: 'draft' };
 }
 
 export function draftFromTemplate(template: TaskTemplate, request: TaskRequest): TaskDraft {
@@ -133,6 +129,5 @@ export function draftFromRequest(request: TaskRequest): TaskDraft {
     ...createDraft(request, title, formatTaskDescription(items, intro, type)),
     items,
     instructions: intro,
-    ...(compareFractions && !primary && { criteria: [...comparisonCriteria] }),
   };
 }

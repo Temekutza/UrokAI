@@ -55,10 +55,11 @@
 }
 .editor__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 16px;
 }
+.editor__columns:has(.assistant) { grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); }
 .editor__content, .assistant {
   min-width: 0;
   padding: 14px 16px 16px;
@@ -106,6 +107,7 @@
   font-weight: 680;
 }
 .editor .primary:hover { background: #246956; }
+.editor .primary:disabled, .editor .primary:disabled:hover { opacity: .45; background: linear-gradient(150deg, #338971, #29725e); cursor: default; }
 .editor .secondary { border: 1px solid #d3cae4; background: linear-gradient(#fcfaff, #eee8f6); color: var(--ink); }
 .editor .secondary:hover { background: #eae2f5; }
 .editor .iconButton {
@@ -319,7 +321,7 @@
   .editor__fields { padding-inline: 0; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .editor__fields > * { grid-column: span 2; }
   .editor__fields > :nth-child(4) { grid-column: span 4; }
-  .editor__columns { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
+  .editor__columns:has(.assistant) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
   .editor__content, .assistant { padding: 12px; }
 }
 

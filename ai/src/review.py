@@ -32,6 +32,9 @@ from review_prompts import (
     RECOGNITION_PROMPT_VERSION,
 )
 from yandex import recognize_blocks as recognize_fallback
+from yandex import GRADING_MODEL as GRADING_CLOUD_MODEL
+from yandex import grade_json as grade_cloud
+from yandex import recognize_vision as recognize_cloud
 
 Image.MAX_IMAGE_PIXELS = 50_000_000
 MAX_PAGES = 8
@@ -172,6 +175,100 @@ def _blocks(body: dict[str, Any], page_id: str, transform: dict[str, object]) ->
     ]
 
 
+_LOCATE_MIN_RATIO = 0.6
+_LOCATE_MIN_CHARS = 4
+_LOCATE_BACKTRACK = 0.08
+_ROW_GAP = 0.05
+_ROW_MAX_HEIGHT = 0.05
+
+
+def _match_key(text: str) -> str:
+    folded = text.casefold().replace("−", "-").replace("–", "-").replace("×", "x").replace("⃗", "")
+    return re.sub(r"[\s→]+", "", folded)
+
+
+def _located_rows(ocr_blocks: list[dict[str, Any]]) -> list[tuple[str, list[float]]]:
+    lines = [
+        (str(item.get("text") or ""), item["bbox"])
+        for item in ocr_blocks
+        if isinstance(item, dict) and isinstance(item.get("bbox"), list) and len(item["bbox"]) == 4
+    ]
+    rows: list[tuple[str, list[float]]] = list(lines)
+    by_y = sorted(lines, key=lambda item: ((item[1][1] + item[1][3]) / 2, item[1][0]))
+    row_groups: list[list[tuple[str, list[float]]]] = []
+    for line in by_y:
+        center = (line[1][1] + line[1][3]) / 2
+        if row_groups and abs(center - (row_groups[-1][-1][1][1] + row_groups[-1][-1][1][3]) / 2) < 0.02:
+            row_groups[-1].append(line)
+        else:
+            row_groups.append([line])
+    pieces: list[tuple[str, list[float]] | None] = []
+    for row in row_groups:
+        row.sort(key=lambda item: item[1][0])
+        for index, line in enumerate(row):
+            if index and line[1][0] - row[index - 1][1][2] > _ROW_GAP:
+                pieces.append(None)
+            pieces.append(line)
+        pieces.append(None)
+    group: list[tuple[str, list[float]]] = []
+    for line in [*pieces, None]:
+        if line is not None:
+            group.append(line)
+            continue
+        if len(group) > 1:
+            boxes = [item[1] for item in group]
+            rows.append(
+                (
+                    " ".join(item[0] for item in sorted(group, key=lambda item: item[1][0])),
+                    [
+                        min(box[0] for box in boxes),
+                        min(box[1] for box in boxes),
+                        max(box[2] for box in boxes),
+                        max(box[3] for box in boxes),
+                    ],
+                )
+            )
+        group = []
+    return [row for row in rows if row[1][3] - row[1][1] <= _ROW_MAX_HEIGHT]
+
+
+def _padded(box: list[float]) -> list[float]:
+    pad_y = (box[3] - box[1]) * 0.4
+    pad_x = 0.01
+    return [
+        max(0.0, box[0] - pad_x),
+        max(0.0, box[1] - pad_y),
+        min(1.0, box[2] + pad_x),
+        min(1.0, box[3] + pad_y),
+    ]
+
+
+def _locate_blocks(
+    blocks: list[RecognitionBlock], ocr_blocks: list[dict[str, Any]]
+) -> list[RecognitionBlock]:
+    from difflib import SequenceMatcher
+
+    rows = [(_match_key(text), box) for text, box in _located_rows(ocr_blocks)]
+    located: list[RecognitionBlock] = []
+    last_y = 0.0
+    for block in blocks:
+        key = _match_key(block.text)
+        best: tuple[float, list[float]] | None = None
+        for row_key, box in rows:
+            if len(key) < _LOCATE_MIN_CHARS or not row_key:
+                continue
+            if (box[1] + box[3]) / 2 < last_y - _LOCATE_BACKTRACK:
+                continue
+            ratio = SequenceMatcher(None, key, row_key).ratio()
+            if best is None or ratio > best[0]:
+                best = (ratio, box)
+        box = _bbox(_padded(best[1])) if best and best[0] >= _LOCATE_MIN_RATIO else None
+        if box and best:
+            last_y = (best[1][1] + best[1][3]) / 2
+        located.append(block.model_copy(update={"bbox": box}) if box else block)
+    return located
+
+
 def _dominant_status(statuses: list[ReviewStatus]) -> ReviewStatus | None:
     for status in (
         ReviewStatus.MODEL_NOT_LOADED,
@@ -205,16 +302,48 @@ def recognize_pages(
             continue
         preprocessing_ms = int((time.monotonic() - page_started) * 1000)
         inference_started = time.monotonic()
+        encoded = base64.b64encode(prepared).decode("ascii")
         try:
-            encoded = base64.b64encode(prepared).decode("ascii")
             body = recognize(encoded, mime, RECOGNITION_PROMPT)
             found = _blocks(body, page_id, transform)
         except VisionError as error:
+            vision_error = error
+            found = []
+        except (RuntimeError, OSError, httpx.HTTPError) as error:
+            pages.append({"page_id": page_id, "name": name, "status": ReviewStatus.FAILED})
+            warnings.append(f"{name}: непредвиденная ошибка распознавания ({type(error).__name__})")
+            failures.append(ReviewStatus.FAILED)
+            continue
+        else:
+            vision_error = None
+        if vision_error is not None:
+            try:
+                body = recognize_cloud(encoded, RECOGNITION_PROMPT)
+                found = _blocks(body, page_id, transform)
+            except (RuntimeError, OSError, httpx.HTTPError, ValueError):
+                found = []
+            if found:
+                try:
+                    geometry = recognize_fallback(encoded, mime).get("blocks") or []
+                except (RuntimeError, OSError, httpx.HTTPError):
+                    geometry = []
+                found = _locate_blocks(found, geometry)
+                marked = sum(1 for block in found if block.bbox)
+                warnings.append(
+                    f"{name}: основной vision-сервис недоступен ({vision_error.status}); "
+                    "страницу прочитала Qwen3.6 в Yandex AI Studio, "
+                    + (
+                        f"места на фото найдены по Yandex OCR для {marked} из {len(found)} строк"
+                        if marked
+                        else "без разметки на фото"
+                    )
+                )
+        if vision_error is not None and not found:
             try:
                 body = recognize_fallback(encoded, mime)
                 found = _blocks(body, page_id, transform)
                 warnings.append(
-                    f"{name}: основной vision-сервис недоступен ({error.status}); "
+                    f"{name}: основной vision-сервис недоступен ({vision_error.status}); "
                     "использован резервный OCR"
                 )
             except (RuntimeError, OSError, httpx.HTTPError) as fallback_error:
@@ -222,23 +351,18 @@ def recognize_pages(
                     {
                         "page_id": page_id,
                         "name": name,
-                        "status": error.status,
+                        "status": vision_error.status,
                         "preprocessing_ms": preprocessing_ms,
                         "inference_ms": int((time.monotonic() - inference_started) * 1000),
-                        "retryable": error.retryable,
+                        "retryable": vision_error.retryable,
                     }
                 )
                 warnings.append(
                     f"{name}: основной vision-сервис и резервный OCR недоступны "
                     f"({type(fallback_error).__name__})"
                 )
-                failures.append(error.status)
+                failures.append(vision_error.status)
                 continue
-        except (RuntimeError, OSError, httpx.HTTPError) as error:
-            pages.append({"page_id": page_id, "name": name, "status": ReviewStatus.FAILED})
-            warnings.append(f"{name}: непредвиденная ошибка распознавания ({type(error).__name__})")
-            failures.append(ReviewStatus.FAILED)
-            continue
         inference_ms = int((time.monotonic() - inference_started) * 1000)
         if not found:
             explicit_unreadable = body.get("unreadable") is True or str(body.get("status") or "").upper() in {
@@ -315,8 +439,11 @@ def _grading_user(
         "Обрывки слов считай ошибкой распознавания, а не ошибкой ученика. "
         "Если фрагменты есть, suggested_grade обязан быть целым от 1 до 5, null запрещён. "
         "issues оставь пустым, если нельзя дословно процитировать ошибку ученика по критерию. "
-        "Не снижай оценку только из-за плохого распознавания, если ход решения виден.\n"
-        "Ответ — один JSON-объект с полями suggested_grade и issues. "
+        "Не снижай оценку только из-за плохого распознавания, если ход решения виден. "
+        "В explanation не упоминай id критериев и блоков.\n"
+        "Ответ — один JSON-объект с полями suggested_grade, issues, matches_assignment и work_task. "
+        "matches_assignment — false, если работа решает другую задачу или написана на другую тему, чем задание. "
+        "work_task — что на самом деле выполняет ученик, до 120 символов. "
         "Не копируй фрагмент работы как ответ."
     )
 
@@ -336,40 +463,53 @@ def _evidence_in_block(evidence: str, text: str) -> bool:
     return bool(folded_evidence) and folded_evidence in folded_text
 
 
+def _grader_json(user: str, used: set[str]) -> dict[str, object]:
+    try:
+        raw = grade_cloud(GRADING_PROMPT, user)
+        used.add(f"{GRADING_CLOUD_MODEL}-ai-studio")
+        return raw
+    except (RuntimeError, OSError, httpx.HTTPError, ValueError):
+        raw = ollama_json(GRADING_PROMPT, user, max_tokens=900)
+        used.add(os.environ.get("OLLAMA_MODEL", "intime-qwen3-32b:latest"))
+        return raw
+
+
 def _grade(
     submission_id: str,
     blocks: list[RecognitionBlock],
     criteria: list[dict[str, object]],
     assignment: str,
+    used: set[str] | None = None,
+    meta: dict[str, object] | None = None,
 ) -> tuple[list[ReviewIssue], int | None, list[str]]:
+    used = used if used is not None else set()
     block_map = {block.block_id: block for block in blocks}
     criterion_ids = {str(item["id"]) for item in criteria if item.get("id")}
     user = _grading_user(assignment, criteria, blocks)
     try:
-        raw = ollama_json(GRADING_PROMPT, user, max_tokens=900)
+        raw = _grader_json(user, used)
     except Exception as error:
         return [], None, [f"Оценивание недоступно: {error}"]
+    if meta is not None:
+        meta["matches_assignment"] = raw.get("matches_assignment") is not False
+        meta["work_task"] = " ".join(str(raw.get("work_task") or "").split())[:160]
     if not isinstance(raw.get("issues"), list):
         try:
-            raw = ollama_json(
-                GRADING_PROMPT,
+            raw = _grader_json(
                 f"{user}\nПредыдущий ответ не содержал массив issues. "
                 "Верни JSON с suggested_grade и issues. Не копируй фрагмент.",
-                max_tokens=900,
+                used,
             )
         except Exception as error:
             return [], _suggested_grade(raw), [f"Оценивание недоступно: {error}"]
-    issues: list[ReviewIssue] = []
-    warnings: list[str] = []
     candidates = raw.get("issues")
     if not isinstance(candidates, list):
         return [], _suggested_grade(raw), ["Модель оценивания не вернула массив issues"]
     if blocks and _suggested_grade(raw) is None and not candidates:
         try:
-            retried = ollama_json(
-                GRADING_PROMPT,
+            retried = _grader_json(
                 f"{user}\nФрагменты непустые. Верни suggested_grade целым от 1 до 5, не null.",
-                max_tokens=900,
+                used,
             )
         except Exception:
             retried = None
@@ -378,6 +518,36 @@ def _grade(
             candidates = retried["issues"]
         elif isinstance(retried, dict) and _suggested_grade(retried) is not None:
             raw = {**raw, "suggested_grade": retried["suggested_grade"]}
+    issues, warnings = _validated_issues(submission_id, candidates, block_map, criterion_ids)
+    grade = _suggested_grade(raw)
+    if grade is not None and grade < 5 and not issues:
+        try:
+            retried = _grader_json(
+                f"{user}\nТы предложил оценку {grade}, но не назвал ни одной ошибки. "
+                "Процитируй каждую ошибку ученика дословно из фрагментов в issues "
+                "или поставь 5, если ошибок нет.",
+                used,
+            )
+        except Exception:
+            retried = None
+        if isinstance(retried, dict) and isinstance(retried.get("issues"), list):
+            retried_issues, retried_warnings = _validated_issues(
+                submission_id, retried["issues"], block_map, criterion_ids
+            )
+            retried_grade = _suggested_grade(retried)
+            if retried_issues or retried_grade == 5:
+                return retried_issues, retried_grade, retried_warnings
+    return issues, grade, warnings
+
+
+def _validated_issues(
+    submission_id: str,
+    candidates: list[object],
+    block_map: dict[str, RecognitionBlock],
+    criterion_ids: set[str],
+) -> tuple[list[ReviewIssue], list[str]]:
+    issues: list[ReviewIssue] = []
+    warnings: list[str] = []
     seen: set[tuple[str, str, str]] = set()
     for index, candidate in enumerate(candidates[:50]):
         if not isinstance(candidate, dict):
@@ -427,14 +597,15 @@ def _grade(
             warnings.append(f"Замечание {index + 1} отклонено схемой: {error.errors()[0]['msg']}")
             continue
         issues.append(issue)
-    return issues, _suggested_grade(raw), warnings
+    return issues, warnings
 
 
+_GAP = r"[^\S\n]*"
 _EQUATION = re.compile(
-    r"(?<!\d)(\d{1,6})\s*([+\-−–—*×xх/÷:])\s*(\d{1,6})\s*=\s*(\d{1,6})(?!\d)"
+    rf"(?<!\d)(\d{{1,6}}){_GAP}([+\-−–—*×xх/÷:]){_GAP}(\d{{1,6}}){_GAP}={_GAP}(\d{{1,6}})(?!\d)"
 )
 _DASH_EQUALS = re.compile(
-    r"(?<!\d)(\d{1,6})\s*([+\-−–])\s*(\d{1,6})\s*[\-−–]\s*(\d{1,6})(?!\d)"
+    rf"(?<!\d)(\d{{1,6}}){_GAP}([+\-−–]){_GAP}(\d{{1,6}}){_GAP}[\-−–]{_GAP}(\d{{1,6}})(?!\d)"
 )
 
 
@@ -448,6 +619,71 @@ def _apply_operator(operator: str, left: int, right: int) -> int | None:
     if operator in {"/", "÷", ":"} and right != 0 and left % right == 0:
         return left // right
     return None
+
+
+def _expression_value(text: str) -> float | None:
+    import ast
+
+    expression = (
+        text.replace(",", ".").replace("−", "-").replace("–", "-")
+        .replace("×", "*").replace("·", "*").replace("÷", "/").replace(":", "/")
+    )
+    while "|" in expression:
+        replaced = re.sub(r"\|([^|]+)\|", r"abs(\1)", expression)
+        if replaced == expression:
+            return None
+        expression = replaced
+    if not re.fullmatch(r"[\d.+\-*/() abs]+", expression):
+        return None
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+    except SyntaxError:
+        return None
+
+    def value(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return value(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            inner = value(node.operand)
+            return -inner if isinstance(node.op, ast.USub) else inner
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            return left / right
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "abs"
+            and len(node.args) == 1
+            and not node.keywords
+        ):
+            return abs(value(node.args[0]))
+        raise ValueError("unsupported")
+
+    try:
+        return value(tree)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _equation_holds(text: str) -> bool:
+    """True only when every side of a written numeric chain evaluates to the same value."""
+    parts = [part.strip() for part in text.split("=")]
+    if len(parts) < 2 or any(not part for part in parts):
+        return False
+    values = [_expression_value(part) for part in parts]
+    if any(item is None for item in values):
+        return False
+    decimals = max((len(found) for part in parts for found in re.findall(r"[.,](\d+)", part)), default=0)
+    tolerance = (0.5 * 10 ** -decimals if decimals else 0.0) + 1e-9
+    return all(abs(item - values[0]) <= tolerance for item in values if item is not None)
 
 
 def _equation_grade(correct: int, total: int) -> int:
@@ -507,6 +743,21 @@ def _calculation_issue(
     )
 
 
+_EXPRESSION_CHARS = set("0123456789,.+-−–*×xх/÷:(|)")
+
+
+def _line_at(text: str, start: int, end: int) -> str:
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    return text[line_start : line_end if line_end >= 0 else len(text)]
+
+
+def _inside_longer_expression(text: str, start: int, end: int) -> bool:
+    before = text[:start].rstrip(" \t")
+    after = text[end:].lstrip(" \t")
+    return bool(before and before[-1] in _EXPRESSION_CHARS) or bool(after and after[0] in _EXPRESSION_CHARS)
+
+
 def _arithmetic_issues(
     submission_id: str,
     blocks: list[RecognitionBlock],
@@ -521,7 +772,16 @@ def _arithmetic_issues(
     seen: set[str] = set()
     for block in blocks:
         covered: list[tuple[int, int]] = []
+        counted_chains: set[str] = set()
         for match in _EQUATION.finditer(block.text):
+            if _inside_longer_expression(block.text, match.start(), match.end()):
+                covered.append((match.start(), match.end()))
+                line = _line_at(block.text, match.start(), match.end())
+                if line not in counted_chains and _equation_holds(line):
+                    counted_chains.add(line)
+                    total += 1
+                    correct += 1
+                continue
             expected = _apply_operator(match.group(2), int(match.group(1)), int(match.group(3)))
             if expected is None:
                 continue
@@ -559,15 +819,67 @@ def _arithmetic_issues(
     return issues, correct, total
 
 
-def _draft_reason(issues: list[ReviewIssue], used_fallback: bool, grading_failed: bool) -> str:
+def _solution_is_readable(blocks: list[RecognitionBlock]) -> bool:
+    texts = [block.text.strip() for block in blocks if block.text and block.text.strip()]
+    if not texts:
+        return False
+    joined = "\n".join(texts)
+    if _EQUATION.search(joined) or _DASH_EQUALS.search(joined):
+        return True
+    substantial = [text for text in texts if len(text) >= 12 and sum(char.isalpha() for char in text) >= 6]
+    short = sum(1 for text in texts if len(text) < 8)
+    if len(texts) >= 10 and short / len(texts) >= 0.6 and len(substantial) <= 2:
+        return False
+    return True
+
+
+def _unreadable_reason(used_fallback: bool) -> str:
+    lead = "Ход решения на фото не удалось прочитать, поэтому проверка не выполнена."
+    if not used_fallback:
+        return lead
+    return (
+        f"{lead} Основной vision-сервис недоступен: использован резервный OCR; "
+        "работу нужно проверить вручную."
+    )
+
+
+OWN_TASK_CRITERIA: list[dict[str, object]] = [
+    {"id": "own-task", "label": "Собственная задача работы решена верно"},
+]
+
+
+def _without_ids(text: str, labels: dict[str, str]) -> str:
+    for criterion_id, label in labels.items():
+        if criterion_id and label:
+            replacement = f"по критерию «{label}»"
+            text = re.sub(
+                rf"(?i)(?:по\s+)?(?:критери\w*\s+)?{re.escape(criterion_id)}\b",
+                lambda match: replacement[:1].upper() + replacement[1:]
+                if match.group(0)[:1].isupper()
+                else replacement,
+                text,
+            )
+    return re.sub(r"\s*\(?page-\d+-block-\d+\)?", "", text).strip()
+
+
+def _draft_reason(
+    issues: list[ReviewIssue],
+    used_fallback: bool,
+    grading_failed: bool,
+    grade: int | None = None,
+) -> str:
     if grading_failed:
         return "Модель оценивания недоступна; замечания не создавались."
     findings = [issue.explanation.strip() for issue in issues if issue.explanation.strip()]
-    lead = (
-        " ".join(findings[:3])
-        if findings
-        else "Замечаний по решению нет. Черновик требует подтверждения преподавателя."
-    )
+    if findings:
+        lead = " ".join(findings[:3])
+    elif grade is not None and grade < 5:
+        lead = (
+            f"Модель предложила {grade}, но не указала конкретных ошибок. "
+            "Сверьте решение и поставьте оценку сами."
+        )
+    else:
+        lead = "Замечаний по решению нет. Черновик требует подтверждения преподавателя."
     if not used_fallback:
         return lead
     return (
@@ -596,7 +908,7 @@ def review_submission(
         "model_versions": {
             "recognition": (
                 " + ".join(recognition_engines)
-                if used_fallback
+                if recognition_engines and recognition_engines != ["qwen3-vl"]
                 else "qwen3-vl:8b-instruct-q4_K_M"
             ),
             "grading": os.environ.get("OLLAMA_MODEL", "intime-qwen3-32b:latest"),
@@ -634,8 +946,64 @@ def review_submission(
             suggested_reason="Критерии не заданы; содержательное оценивание не запускалось.",
             **common,
         )
+    if not _solution_is_readable(blocks):
+        common["warnings"] = [
+            *warnings,
+            "Распознаны только обрывки текста, содержательная проверка не запускалась.",
+        ]
+        return ReviewResult(
+            status=ReviewStatus.NEEDS_HUMAN_REVIEW,
+            suggested_grade=None,
+            suggested_reason=_unreadable_reason(used_fallback),
+            **common,
+        )
     grading_started = time.monotonic()
-    issues, grade, grade_warnings = _grade(submission_id, blocks, criteria, assignment)
+    graders: set[str] = set()
+    meta: dict[str, object] = {}
+    issues, grade, grade_warnings = _grade(submission_id, blocks, criteria, assignment, graders, meta)
+    mismatch_note = ""
+    if meta.get("matches_assignment") is False and not assignment.startswith("Задание не указано"):
+        work_task = re.sub(
+            r"^(?:ученик|ученица)\s+(?:выполняет|выполнял[а]?|решает|решал[а]?|пишет|писал[а]?)\s+",
+            "",
+            str(meta.get("work_task") or "").rstrip("."),
+            flags=re.IGNORECASE,
+        ) or "другую задачу"
+        own_issues, own_grade, own_warnings = _grade(
+            submission_id,
+            blocks,
+            OWN_TASK_CRITERIA,
+            f"Ученик выполнял: {work_task}. Проверь, верно ли это выполнено по существу.",
+            graders,
+        )
+        if not any(item.startswith("Оценивание недоступно") for item in own_warnings):
+            criteria = OWN_TASK_CRITERIA
+            issues, grade, grade_warnings = own_issues, own_grade, own_warnings
+            topic = (assignment.strip().splitlines() or ["выбранному заданию"])[0].strip()
+            mismatch_note = (
+                f"Работа не похожа на задание «{topic}»: ученик выполнял {work_task[:1].lower()}{work_task[1:]}. "
+                "Проверьте, к тому ли заданию она загружена. Ниже — проверка по содержанию самой работы."
+            )
+            grade_warnings = [*grade_warnings, "Работа не соответствует заданию; проверена по собственному условию"]
+    labels = {str(item.get("id")): str(item.get("label") or "") for item in criteria if item.get("id")}
+    issues = [
+        issue.model_copy(update={"explanation": _without_ids(issue.explanation, labels)}) for issue in issues
+    ]
+    if graders:
+        common["model_versions"] = {**common["model_versions"], "grading": " + ".join(sorted(graders))}
+    refuted = [
+        issue
+        for issue in issues
+        if issue.category == "calculation" and _equation_holds(issue.student_evidence)
+    ]
+    if refuted:
+        issues = [issue for issue in issues if issue not in refuted]
+        grade_warnings = [
+            *grade_warnings,
+            *(f"Замечание отклонено: равенство «{issue.student_evidence}» верно" for issue in refuted),
+        ]
+        if not issues and grade is not None and grade < 5:
+            grade = 5
     model_found_issues = bool(issues)
     arithmetic, correct, total = _arithmetic_issues(submission_id, blocks, criteria)
     for item in arithmetic:
@@ -657,6 +1025,8 @@ def review_submission(
         status=ReviewStatus.NEEDS_HUMAN_REVIEW if grading_failed else ReviewStatus.DRAFT_READY,
         issues=issues,
         suggested_grade=grade,
-        suggested_reason=_draft_reason(issues, used_fallback, grading_failed),
+        suggested_reason=" ".join(
+            part for part in (mismatch_note, _draft_reason(issues, used_fallback, grading_failed, grade)) if part
+        ),
         **common,
     )

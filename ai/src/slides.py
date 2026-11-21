@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import html
 import json
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urlparse
 
+import httpx
 from docx import Document
 from PIL import Image
 from pptx import Presentation
@@ -14,9 +19,11 @@ from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 from pptx.util import Emu, Inches, Pt
 from pypdf import PdfReader
 
+from diffusion import diffusion_images
 from fallback import chain
 from ollama import ollama_text
-from yandex import complete_model
+from prompt_catalog import prompt as load_prompt
+from yandex import complete_model, draw
 
 INK = RGBColor(0x10, 0x11, 0x25)
 TEAL = RGBColor(0x28, 0x6F, 0x69)
@@ -28,25 +35,23 @@ MUTED = RGBColor(0x32, 0x2E, 0x48)
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
 TEXT_SUFFIXES = {".txt", ".md", ".csv"}
 
-INSTRUCTION = (
-    "Обнови устаревшие факты по заданию пользователя. "
-    "Сохрани почти весь текст: абзацы, имена, даты, цитаты и примеры. "
-    "Не сжимай слайд до двух коротких тезисов и не выкидывай фото из исходного файла — их добавит программа. "
-    "Новые картинки не обещай и не описывай: программа их не рисует. "
-    "Верни только JSON без markdown: "
-    '{"title":"название","slides":[{"title":"заголовок","body":"полный текст слайда"}]} . '
-    "Число слайдов равно числу блоков. Пиши по-русски."
-)
-
 
 @dataclass
 class DeckSlide:
     title: str
     body: str
     images: list[bytes] = field(default_factory=list)
+    credits: list[str] = field(default_factory=list)
 
 
-def build_presentation(mode: str, instruction: str, files: list[tuple[str, bytes]]) -> tuple[bytes, str]:
+def build_presentation(
+    mode: str,
+    instruction: str,
+    files: list[tuple[str, bytes]],
+    *,
+    pictures: bool = False,
+    draw: bool = False,
+) -> tuple[bytes, str]:
     slides: list[DeckSlide] = []
     for name, data in files:
         slides.extend(read_slides(name, data))
@@ -55,8 +60,13 @@ def build_presentation(mode: str, instruction: str, files: list[tuple[str, bytes
         raise ValueError("В файлах нет текста и изображений")
     slides = _paginate(slides)
     updated = refresh_copy(mode, instruction, slides)
+    source_images = any(slide.images for slide in updated)
+    if pictures:
+        updated = illustrate(updated, mode, draw=draw or wants_drawing(instruction))
+        if getattr(illustrate, "source", ""):
+            source_images = False
     title = updated[0].title if updated else "Презентация"
-    return render_deck(title, updated, from_files=True), title
+    return render_deck(title, updated, from_files=True, source_images=source_images), title
 
 
 def read_slides(name: str, data: bytes) -> list[DeckSlide]:
@@ -87,9 +97,9 @@ def refresh_copy(mode: str, instruction: str, slides: list[DeckSlide]) -> list[D
     for candidate in [item for item in chain(mode) if item != "local"]:
         try:
             if candidate == "yandex":
-                raw = complete_model("qwen3.6-35b-a3b", INSTRUCTION, user, 4000)
+                raw = complete_model("qwen3.6-35b-a3b", load_prompt("documents.slides-refresh"), user, 4000)
             else:
-                raw = ollama_text(INSTRUCTION, user[:1600], 900)
+                raw = ollama_text(load_prompt("documents.slides-refresh"), user[:1600], 900)
             _title, rewritten = parse_deck(raw)
         except Exception:
             continue
@@ -106,7 +116,7 @@ def _merge_slides(slides: list[DeckSlide], rewritten: list[tuple[str, str]]) -> 
         new_title, new_body = rewritten[index]
         if len(new_body) < int(len(slide.body) * 0.7):
             new_body = slide.body
-        merged.append(DeckSlide(new_title or slide.title, new_body, slide.images))
+        merged.append(DeckSlide(new_title or slide.title, new_body, slide.images, list(slide.credits)))
     return merged
 
 
@@ -151,6 +161,244 @@ def drop_picture_claim(text: str) -> str:
     return " ".join(cleaned.split()).strip(" -—:.,")
 
 
+_DRAW_REQUEST = re.compile(
+    r"(?iu)(?:нарисуй\w*|сгенерир\w*)"
+    r"|(?:сделай\w*|создай\w*)(?:\s+\w+){0,1}\s+(?:картинк\w*|иллюстрац\w*|изображен\w*)"
+)
+_COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+_COMMONS_AGENT = "UrokAI/1.0 (school presentation; educational)"
+_BITMAP = {"image/jpeg", "image/png", "image/webp"}
+
+
+def wants_drawing(prompt: str) -> bool:
+    return bool(_DRAW_REQUEST.search(prompt))
+
+
+def _art_prompt(slide: DeckSlide) -> str:
+    subject = " ".join(f"{slide.title}. {slide.body}".split())[:320]
+    return load_prompt("images.slide", subject=subject)[:500]
+
+
+def _search_query(slide: DeckSlide) -> str:
+    title = " ".join(slide.title.split())
+    return (title or " ".join(slide.body.split()))[:80]
+
+
+def illustrate(slides: list[DeckSlide], mode: str = "yandex", draw: bool = False) -> list[DeckSlide]:
+    illustrate.source = ""
+    targets = [index for index, slide in enumerate(slides) if not slide.images and (slide.title or slide.body)][:6]
+    if not targets:
+        return slides
+    current = _generate(slides, targets, mode) if draw else slides
+    remaining = [index for index in targets if index < len(current) and not current[index].images]
+    if not remaining:
+        return current
+    return _from_commons(current, remaining)
+
+
+def _generate(slides: list[DeckSlide], targets: list[int], mode: str) -> list[DeckSlide]:
+    if mode not in ("ollama", "local") and os.environ.get("YANDEX_API_KEY", "").strip():
+        painted = _paint(slides, targets, draw, min(4, len(targets)))
+        if any(index < len(painted) and painted[index].images for index in targets):
+            illustrate.source = "alice-art"
+            return painted
+    painted = _paint_local(slides, targets)
+    if any(index < len(painted) and painted[index].images for index in targets):
+        illustrate.source = "local-image"
+    return painted
+
+
+def _paint(slides: list[DeckSlide], targets: list[int], painter, workers: int) -> list[DeckSlide]:
+    found: dict[int, bytes] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(painter, _art_prompt(slides[index])): index for index in targets}
+        for future in futures:
+            index = futures[future]
+            try:
+                found[index] = _jpeg(future.result())
+            except AssertionError:
+                raise
+            except Exception:
+                continue
+    return _with_found(slides, found)
+
+
+def _paint_local(slides: list[DeckSlide], targets: list[int]) -> list[DeckSlide]:
+    try:
+        images = diffusion_images([_art_prompt(slides[index]) for index in targets])
+    except AssertionError:
+        raise
+    except Exception:
+        return slides
+    found: dict[int, bytes] = {}
+    for index, data in zip(targets, images):
+        if not data:
+            continue
+        try:
+            found[index] = _jpeg(data)
+        except AssertionError:
+            raise
+        except Exception:
+            continue
+    return _with_found(slides, found)
+
+
+def _with_found(
+    slides: list[DeckSlide],
+    found: dict[int, bytes],
+    credits: dict[int, str] | None = None,
+) -> list[DeckSlide]:
+    if not found:
+        return slides
+    notes = credits or {}
+    updated: list[DeckSlide] = []
+    for index, slide in enumerate(slides):
+        if index not in found:
+            updated.append(slide)
+            continue
+        updated.append(DeckSlide(
+            slide.title,
+            slide.body,
+            [*slide.images, found[index]],
+            [*slide.credits, notes.get(index, "")],
+        ))
+    return updated
+
+
+def _wikimedia_host(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return host == "upload.wikimedia.org" or host == "commons.wikimedia.org"
+
+
+def _meta_text(meta: dict, key: str) -> str:
+    raw = meta.get(key)
+    value = raw.get("value") if isinstance(raw, dict) else ""
+    text = re.sub(r"<[^>]+>", " ", str(value or ""))
+    return " ".join(html.unescape(text).split())
+
+
+def _credit(meta: dict) -> str:
+    artist = _meta_text(meta, "Artist") or _meta_text(meta, "Credit")
+    license_name = _meta_text(meta, "LicenseShortName")
+    parts = [part for part in (artist, license_name, "Wikimedia Commons") if part]
+    return ", ".join(parts)[:120]
+
+
+def commons_image(query: str) -> tuple[bytes, str] | None:
+    text = " ".join(query.split())[:80]
+    if len(text) < 2:
+        return None
+    headers = {"User-Agent": _COMMONS_AGENT}
+    try:
+        with httpx.Client(timeout=8, headers=headers, follow_redirects=True) as client:
+            titles = _commons_titles(client, text)
+            for page in _commons_pages(client, titles):
+                try:
+                    picked = _commons_pick(client, page)
+                except AssertionError:
+                    raise
+                except Exception:
+                    continue
+                if picked:
+                    return picked
+    except AssertionError:
+        raise
+    except Exception:
+        return None
+    return None
+
+
+def _commons_titles(client: httpx.Client, text: str) -> list[str]:
+    response = client.get(
+        _COMMONS_API,
+        params={
+            "action": "query",
+            "list": "search",
+            "srsearch": f"filetype:bitmap {text}",
+            "srnamespace": "6",
+            "srlimit": "5",
+            "format": "json",
+        },
+    )
+    response.raise_for_status()
+    rows = (response.json().get("query") or {}).get("search") or []
+    titles: list[str] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        title = str(row.get("title") or "").replace("|", " ").strip()
+        if title:
+            titles.append(title)
+    return titles
+
+
+def _commons_pages(client: httpx.Client, titles: list[str]) -> list[dict]:
+    if not titles:
+        return []
+    response = client.get(
+        _COMMONS_API,
+        params={
+            "action": "query",
+            "titles": "|".join(titles[:5]),
+            "prop": "imageinfo",
+            "iiprop": "url|mime|extmetadata",
+            "iiurlwidth": "960",
+            "format": "json",
+        },
+    )
+    response.raise_for_status()
+    pages = (response.json().get("query") or {}).get("pages") or {}
+    by_title = {
+        str(page.get("title") or ""): page
+        for page in pages.values()
+        if isinstance(page, dict)
+    }
+    return [by_title[title] for title in titles if title in by_title]
+
+
+def _commons_pick(client: httpx.Client, page: dict) -> tuple[bytes, str] | None:
+    info = (page.get("imageinfo") or [None])[0]
+    if not isinstance(info, dict):
+        return None
+    if str(info.get("mime") or "") not in _BITMAP:
+        return None
+    meta = info.get("extmetadata") if isinstance(info.get("extmetadata"), dict) else {}
+    if _meta_text(meta, "Restrictions"):
+        return None
+    url = str(info.get("thumburl") or info.get("url") or "")
+    if not url.startswith("https://") or not _wikimedia_host(url):
+        return None
+    downloaded = client.get(url)
+    downloaded.raise_for_status()
+    if not downloaded.content:
+        return None
+    return _jpeg(downloaded.content), _credit(meta)
+
+
+def _from_commons(slides: list[DeckSlide], targets: list[int]) -> list[DeckSlide]:
+    found: dict[int, bytes] = {}
+    notes: dict[int, str] = {}
+    with ThreadPoolExecutor(max_workers=min(4, len(targets))) as pool:
+        futures = {pool.submit(commons_image, _search_query(slides[index])): index for index in targets}
+        for future in futures:
+            index = futures[future]
+            try:
+                picked = future.result()
+            except AssertionError:
+                raise
+            except Exception:
+                continue
+            if not picked:
+                continue
+            data, credit = picked
+            found[index] = data
+            notes[index] = credit
+    painted = _with_found(slides, found, notes)
+    if found and not illustrate.source:
+        illustrate.source = "wikimedia"
+    return painted
+
+
 def slides_from_payload(raw: str) -> tuple[str, list[DeckSlide]]:
     text = raw.strip()
     if not text:
@@ -170,11 +418,16 @@ def render_deck(
     slides: list[DeckSlide] | list[tuple[str, list[str]]],
     *,
     from_files: bool = False,
+    source_images: bool = True,
 ) -> bytes:
     normalized = [_as_slide(slide) for slide in slides]
     has_images = any(slide.images for slide in normalized)
-    if has_images:
+    if has_images and from_files and not source_images:
+        note = "Текст из исходных файлов и иллюстрации"
+    elif has_images and from_files:
         note = "Текст и изображения из исходных файлов"
+    elif has_images:
+        note = "Текст урока и иллюстрации"
     elif from_files:
         note = "Текст из исходных файлов"
     else:
@@ -207,7 +460,12 @@ def _paginate(slides: list[DeckSlide]) -> list[DeckSlide]:
             continue
         for index, chunk in enumerate(chunks):
             heading = slide.title if index == 0 else f"{slide.title} ({index + 1})"
-            pages.append(DeckSlide(heading, chunk, slide.images if index == 0 else []))
+            pages.append(DeckSlide(
+                heading,
+                chunk,
+                slide.images if index == 0 else [],
+                list(slide.credits) if index == 0 else [],
+            ))
     return pages
 
 
@@ -427,15 +685,23 @@ def _content(presentation: Presentation, layout, slide_data: DeckSlide, index: i
         _run(paragraph, line, size, MUTED)
     left = Inches(8.15)
     top = Inches(1.55)
-    for image in slide_data.images[:3]:
+    credits = list(slide_data.credits)
+    for number, image in enumerate(slide_data.images[:3]):
+        credit = credits[number].strip() if number < len(credits) else ""
         stream = BytesIO(image)
         stream.seek(0)
         picture = slide.shapes.add_picture(stream, left, top, width=Inches(4.6))
-        if picture.height > Inches(4.5):
-            scale = Inches(4.5) / picture.height
-            picture.height = Inches(4.5)
+        limit = Inches(4.1) if credit else Inches(4.5)
+        if picture.height > limit:
+            scale = limit / picture.height
+            picture.height = limit
             picture.width = int(picture.width * scale)
-        top = picture.top + picture.height + Inches(0.15)
+        top = picture.top + picture.height + Inches(0.05)
+        if credit and top <= Inches(6.15):
+            caption = slide.shapes.add_textbox(left, top, Inches(4.6), Inches(0.28))
+            caption.text_frame.word_wrap = True
+            _run(caption.text_frame.paragraphs[0], credit, 10, MUTED)
+            top = caption.top + Inches(0.32)
         if top > Inches(6.3):
             break
     footer = slide.shapes.add_textbox(Inches(0.5), Inches(6.95), Inches(12.2), Inches(0.35))

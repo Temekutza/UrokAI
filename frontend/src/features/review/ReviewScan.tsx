@@ -11,16 +11,25 @@ import styles from './ReviewPage.module.css';
 const zoomLevels = [75, 100, 125, 150, 200, 250] as const;
 type ZoomLevel = (typeof zoomLevels)[number];
 
+interface WorkNav {
+  index: number;
+  total: number;
+  previousId: string | null;
+  nextId: string | null;
+}
+
 interface Props {
   work: ReviewWork;
+  workNav: WorkNav;
   selectedId: string | null;
   showAnnotations: boolean;
   viewport: RefObject<HTMLDivElement | null>;
   onShowAnnotations: (show: boolean) => void;
   onSelect: (id: string) => void;
+  onChooseWork: (id: string) => void;
 }
 
-export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnotations, viewport, onShowAnnotations, onSelect }: Props) {
+export const ReviewScan = memo(function ReviewScan({ work, workNav, selectedId, showAnnotations, viewport, onShowAnnotations, onSelect, onChooseWork }: Props) {
   const [zoom, setZoom] = useState<ZoomLevel>(100);
   const [page, setPage] = useState(0);
   const pages = work.pages?.length ? work.pages : work.scanUrl ? [{ url: work.scanUrl, kind: work.scanKind ?? 'image', name: work.title }] : [];
@@ -80,12 +89,17 @@ export const ReviewScan = memo(function ReviewScan({ work, selectedId, showAnnot
       <header className={styles.scan__toolbar}>
         <h2 id="scan-title">Работа ученика</h2>
         <div className={styles.scan__tools}>
+          <div className={styles.scan__pages} role="group" aria-label="Работы ученика">
+            <button type="button" onClick={() => workNav.previousId && onChooseWork(workNav.previousId)} disabled={!workNav.previousId} aria-label="Предыдущая работа"><OutlineIcon name="chevronLeft" size={17} /></button>
+            <span role="status">{workNav.index >= 0 ? workNav.index + 1 : 0} из {workNav.total}</span>
+            <button type="button" onClick={() => workNav.nextId && onChooseWork(workNav.nextId)} disabled={!workNav.nextId} aria-label="Следующая работа"><OutlineIcon name="chevron" size={17} /></button>
+          </div>
           {work.scanUrl && <>
-            <div className={styles.scan__pages} role="group" aria-label="Страницы скана">
+            {pages.length > 1 && <div className={styles.scan__pages} role="group" aria-label="Страницы скана">
               <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page <= 0} aria-label="Предыдущая страница"><OutlineIcon name="chevronLeft" size={17} /></button>
               <span>{Math.min(page + 1, pages.length)} из {pages.length}</span>
               <button type="button" onClick={() => setPage((value) => Math.min(pages.length - 1, value + 1))} disabled={page >= pages.length - 1} aria-label="Следующая страница"><OutlineIcon name="chevron" size={17} /></button>
-            </div>
+            </div>}
             <div className={styles.scan__zoom} role="group" aria-label="Масштаб скана">
               <button type="button" onClick={decrease} disabled={zoomIndex === 0} aria-label="Уменьшить масштаб"><OutlineIcon name="zoomOut" size={20} /></button>
               <SelectField hideLabel label="Масштаб скана" variant="ghost" size="sm" value={String(zoom)} onChange={chooseZoom}

@@ -63,6 +63,7 @@ async def compose(
     prompt: str = Form(...),
     provider: Literal["ollama", "yandex", "local"] | None = Form(None),
     slides: str = Form(""),
+    draw: str = Form(""),
     file: list[UploadFile] = File(default=[]),
     account: dict[str, str] = Depends(require_account),
 ) -> Response:
@@ -71,8 +72,9 @@ async def compose(
         archive_files(uploads, "source", account["id"])
     if not uploads and not slides.strip():
         raise HTTPException(status_code=415, detail="Прикрепите файл")
+    asked = draw.strip().lower() in {"1", "true", "yes", "on"}
     try:
-        content, disposition = forward_compose(uploads, prompt, provider, slides.strip() or None)
+        content, disposition = forward_compose(uploads, prompt, provider, slides.strip() or None, draw=asked)
     except httpx.HTTPStatusError as error:
         raise _ai_error(error) from error
     except Exception as error:

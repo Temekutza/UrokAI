@@ -36,11 +36,15 @@ def test_rejects_unknown_type() -> None:
 
 
 def test_image_goes_to_ocr(monkeypatch) -> None:
+    def fail_cloud(_image: str) -> str:
+        raise RuntimeError("vision down")
+
     def fake_recognize(image: str, mime: str) -> str:
         assert mime == "png"
         assert image
         return "ответ 5/8"
 
+    monkeypatch.setattr("documents.cloud_page_text", fail_cloud)
     monkeypatch.setattr("documents.recognize", fake_recognize)
     image = BytesIO()
     Image.new("RGB", (8, 8), "white").save(image, format="PNG")
@@ -48,10 +52,27 @@ def test_image_goes_to_ocr(monkeypatch) -> None:
     assert result == {"kind": "image", "text": "ответ 5/8", "steps": ["ocr:handwritten"]}
 
 
+def test_yandex_document_reads_with_qwen_before_ocr(monkeypatch) -> None:
+    def fake_cloud(image: str) -> str:
+        assert image
+        return "параграф про дроби"
+
+    def fail_ocr(*_args, **_kwargs):
+        raise AssertionError("ocr не нужен")
+
+    monkeypatch.setattr("documents.cloud_page_text", fake_cloud)
+    monkeypatch.setattr("documents.recognize", fail_ocr)
+    image = BytesIO()
+    Image.new("RGB", (8, 8), "white").save(image, format="PNG")
+    result = read_document("scan.png", image.getvalue(), "yandex")
+    assert result == {"kind": "image", "text": "параграф про дроби", "steps": ["vision:qwen3.6-35b-a3b"]}
+
+
 def test_unreadable_photo_is_not_graded(monkeypatch) -> None:
     def fail(*_args, **_kwargs):
         raise RuntimeError("ocr down")
 
+    monkeypatch.setattr("documents.cloud_page_text", fail)
     monkeypatch.setattr("documents.recognize", fail)
     monkeypatch.setattr("documents._vision_text", fail)
     image = BytesIO()

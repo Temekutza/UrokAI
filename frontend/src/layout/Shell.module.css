@@ -1,5 +1,12 @@
 :global(html):has(.shell) { scrollbar-gutter: stable; }
 
+/* The gutter already reserves the scrollbar. react-remove-scroll still sets
+   margin-right on the body when a select opens, so the page shifts. */
+:global(html):has(.shell) :global(body[data-scroll-locked]) {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
 .shell {
   --shell-header-inset: 22px;
   --shell-header-clearance: 0px;
@@ -34,7 +41,10 @@
 .shell[data-page="home"] .shell__main {
   display: flex;
   flex-direction: column;
-  padding-bottom: 24px;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
 }
 
 .shell:is([data-role="parent"], [data-role="student"]) {
@@ -61,7 +71,7 @@
 
 @media (max-width: 1450px) {
   .shell[data-page="home"] .shell__main {
-    padding-bottom: 12px;
+    padding-bottom: 0;
   }
 }
 

@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type UIEvent } from 'react';
 import { taskMastheadDate } from '../tasks/taskDates';
 import { listChats, readChat, type ChatMessageDraft, type ChatSummary } from '../../shared/backend';
+import { uploadAccept, validateUpload } from '../materials/validateUpload';
 import { OutlineIcon, type OutlineName } from '../../shared/OutlineIcon';
 import { startListening } from '../../shared/voice';
 import { SelectField } from '../../shared/SelectField';
@@ -24,7 +25,10 @@ import {
   type ChatView,
   type OpenedChat,
 } from './chatHistory';
-import { askHomeAssistant, homeTools, type HomeAction, type HomeToolCard } from './homeAssistant';
+import { askHomeAssistant, homeTools, isQuestion, toolFromPrompt, type HomeAction, type HomeContentTool, type HomeToolCard } from './homeAssistant';
+import { BRIEF_TITLE, CLARIFY_TITLE, briefFields, briefReady, isContentToolName, lessonMaterialInChat, pendingClarification, requestFromBrief } from './clarify';
+import { testParts } from './exportWork';
+import { WorkActions } from './WorkActions';
 import styles from './Dashboard.module.css';
 
 const suggestions: readonly { label: string; prompt: string; tool: HomeAction; icon: OutlineName }[] = [
@@ -57,6 +61,51 @@ function Sheet({ items }: { items: string[] }) {
   );
 }
 
+function BriefCard({ tool, items, writing, rejected, superseded, onReject, onConfirm }: {
+  tool: string;
+  items: string[];
+  writing: boolean;
+  rejected: boolean;
+  superseded: boolean;
+  onReject: () => void;
+  onConfirm: (items: string[]) => void;
+}) {
+  const [fields, setFields] = useState(() => briefFields(items));
+  const labels = items.flatMap((line) => {
+    const label = line.match(/^([^:]+):/u)?.[1]?.trim();
+    return label ? [label] : [];
+  });
+  const filled = labels.map((label) => `${label}: ${fields[label]?.trim() || 'не указано'}`);
+  const ready = briefReady(filled);
+  const change = (label: string, value: string) => setFields((current) => ({ ...current, [label]: value }));
+  if (superseded) return <p className={styles.model}>Карточка устарела: актуальные данные ниже.</p>;
+  return (
+    <article className={styles.card} aria-label="Карточка деталей">
+      <p className={styles.card__tool}>{isContentToolName(tool) ? homeTools[tool] : 'Материал'}</p>
+      <h2>Заполните карточку</h2>
+      <div className={styles.brief}>
+        {labels.map((label) => (
+          <label key={label}>
+            {label}
+            {label === 'Материал' ? (
+              <textarea value={fields[label] ?? ''} rows={5} onChange={(event) => change(label, event.currentTarget.value)} />
+            ) : (
+              <input value={fields[label] ?? ''} maxLength={180} onChange={(event) => change(label, event.currentTarget.value)} />
+            )}
+          </label>
+        ))}
+        {!ready && <p>Заполните пустые поля. Дополнительные пожелания можно дописать в теме.</p>}
+      </div>
+      {rejected ? <p className={styles.card__error}>Отклонено. Материал не создан.</p> : (
+        <div className={styles.card__actions}>
+          <button className={styles.card__action} type="button" disabled={!ready || writing} onClick={() => onConfirm(filled)}>Подтвердить</button>
+          <button className={styles.card__edit} type="button" disabled={writing} onClick={onReject}>Отклонить</button>
+        </div>
+      )}
+    </article>
+  );
+}
+
 function formatElapsed(ms: number, precise: boolean) {
   const seconds = Math.max(0, ms) / 1000;
   if (seconds < 1 && !precise) return 'меньше секунды';
@@ -79,17 +128,33 @@ function Elapsed({ startedAt }: { startedAt: number }) {
 }
 
 interface DashboardProps {
-  onUpload: () => void;
   onTool: (tool: HomeAction, result: { title: string; items: string[] }) => void;
   onAttach: (card: HomeToolCard) => Promise<void>;
+  onOpenMaterials: (tool: HomeContentTool) => void;
+  onAssign: (card: HomeToolCard) => void;
 }
 
-const nextId = () => Math.random().toString(36).slice(2, 10);
+const withInput = (template: string, tool: HomeAction, typed: string) => {
+  const input = typed.trim();
+  if (!input) return template;
+  return toolFromPrompt(input) === tool ? input : `${template}: ${input}`;
+};
 
-export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }: DashboardProps) {
+const nextId = () => Math.random().toString(36).slice(2, 10);
+const contentKey = (card: HomeToolCard) => [card.tool, card.title, ...card.items].join('\n');
+
+const libraryPlaces: Record<HomeContentTool, { noun: string; saved: string; section: string }> = {
+  presentation: { noun: 'Презентация', saved: 'сохранена', section: 'Лекционные → Презентации' },
+  lesson: { noun: 'План урока', saved: 'сохранён', section: 'Лекционные → План урока' },
+  worksheet: { noun: 'Рабочий лист', saved: 'сохранён', section: 'Лекционные → Рабочие листы' },
+  test: { noun: 'Тест', saved: 'сохранён', section: 'Методические → Тесты' },
+};
+
+export const Dashboard = memo(function Dashboard({ onTool, onAttach, onOpenMaterials, onAssign }: DashboardProps) {
   const fieldId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const stickToEnd = useRef(true);
   const stopRef = useRef<{ stop: (mode?: 'send' | 'cancel') => void } | null>(null);
   const baseRef = useRef('');
   const busyRef = useRef(false);
@@ -112,7 +177,13 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
   const [awaitingReply, setAwaitingReply] = useState(false);
   const [cardState, setCardState] = useState<Record<string, 'busy' | 'done'>>({});
   const [cardError, setCardError] = useState<Record<string, string>>({});
+  const [rejectedBrief, setRejectedBrief] = useState<Record<string, true>>({});
+  const [readyModal, setReadyModal] = useState<HomeToolCard | null>(null);
   const [draft, setDraft] = useState<HomeToolCard | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [following, setFollowing] = useState(true);
+  const savingKeys = useRef(new Set<string>());
+  const savedKeys = useRef(new Set<string>());
   const engine = useAssistantEngine();
   titleRef.current = threadTitle;
   messagesRef.current = messages;
@@ -129,6 +200,8 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
     setThreadId(chat.id);
     setThreadTitle(chat.title);
     setMessages(chat.messages);
+    stickToEnd.current = true;
+    setFollowing(true);
     setAwaitingReply(chatReplyPending(chat.id));
     setThreads((current) => {
       const summary = { id: chat.id, title: chat.title, updatedAt: chat.updatedAt };
@@ -160,8 +233,10 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
     return () => { mounted.current = false; };
   }, []);
   useEffect(() => () => stopRef.current?.stop('cancel'), []);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    if (!node || !stickToEnd.current) return;
+    node.scrollTop = node.scrollHeight;
   }, [messages, awaitingReply]);
   useEffect(() => { resizeField(); }, [resizeField, value]);
   useEffect(() => {
@@ -203,20 +278,56 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
       return [next, ...current.filter((item) => item.id !== id)];
     });
   }, []);
-  const submit = useCallback((text: string, hinted?: HomeAction) => {
+  const keepCard = useCallback((card: HomeToolCard) => {
+    const key = contentKey(card);
+    const known = cardState[key];
+    if (known === 'done' || savedKeys.current.has(key)) {
+      if (!known) setCardState((current) => ({ ...current, [key]: 'done' }));
+      return Promise.resolve();
+    }
+    if (known === 'busy' || savingKeys.current.has(key)) return Promise.resolve();
+    savingKeys.current.add(key);
+    setCardError((current) => ({ ...current, [key]: '' }));
+    setCardState((current) => ({ ...current, [key]: 'busy' }));
+    return onAttach(card).then(() => {
+      savedKeys.current.add(key);
+      if (!mounted.current) return;
+      setCardState((current) => ({ ...current, [key]: 'done' }));
+      setReadyModal(card);
+    }).catch((error: unknown) => {
+      savingKeys.current.delete(key);
+      const detail = error instanceof Error ? error.message : 'Не удалось сохранить работу.';
+      if (!mounted.current) throw error;
+      setCardState((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setCardError((current) => ({ ...current, [key]: detail }));
+      throw error;
+    });
+  }, [cardState, onAttach]);
+  const submit = useCallback((text: string, hinted?: HomeAction, confirmed = false) => {
     const prompt = text.trim();
     if (!prompt || busyRef.current) {
       if (!prompt) field.current?.focus();
       return;
     }
     busyRef.current = true;
+    stickToEnd.current = true;
+    setFollowing(true);
     restoreAllowed.current = false;
     refreshGen.current += 1;
     setValue('');
     const provider = currentEngine();
     const startedAt = performance.now();
     const userKey = nextId();
-    const prior = conversationContext(messagesRef.current.filter((message): message is ChatView => message.role !== 'thinking'));
+    const earlier = messagesRef.current.filter((message): message is ChatView => message.role !== 'thinking');
+    const prior = conversationContext(earlier);
+    const waiting = pendingClarification(earlier);
+    const answering = waiting && (confirmed || (!isQuestion(prompt) && !isContentToolName(toolFromPrompt(prompt)))) ? waiting : null;
+    const request = confirmed ? prompt : answering ? `${answering.request}: ${prompt}` : prompt;
+    const requestedTool = hinted ?? answering?.tool;
     setMessages((current) => [...current, { id: userKey, role: 'user', text: prompt }, { id: nextId(), role: 'thinking', provider, startedAt }]);
     void (async () => {
       let thread = threadIdRef.current;
@@ -254,19 +365,26 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
         }
       }
       try {
-        const answer = await askHomeAssistant(prompt, hinted, prior || undefined);
+        const lessonInChat = lessonMaterialInChat(earlier);
+        const answer = await askHomeAssistant(request, requestedTool, prior || undefined, {
+          followUp: Boolean(answering),
+          lessonInChat,
+          confirmed,
+        });
         const elapsedMs = Math.round(performance.now() - startedAt);
         const view: ChatView = answer.kind === 'card'
           ? { id: nextId(), role: 'card', card: answer.card, elapsedMs }
           : {
             id: nextId(), role: 'assistant', title: answer.title, items: answer.items, tool: answer.tool,
             provider: answer.provider, elapsedMs, ...(answer.notice ? { notice: answer.notice } : {}),
+            ...(answer.image ? { image: answer.image } : {}),
           };
         const draft: ChatMessageDraft = view.role === 'card'
           ? { role: 'card', elapsedMs, card: view.card }
           : {
             role: 'assistant', title: view.title, items: view.items, tool: view.tool, provider: view.provider, elapsedMs,
             ...(view.notice ? { notice: view.notice } : {}),
+            ...(view.image ? { image: view.image } : {}),
           };
         if (mounted.current) {
           setMessages((current) => [...current.filter((message) => message.role !== 'thinking'), view]);
@@ -282,7 +400,8 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
             reportSave(error);
           }
         }
-        if (mounted.current && view.role === 'assistant' && view.tool !== 'reply') onTool(view.tool, view);
+        if (mounted.current && view.role === 'card') void keepCard(view.card);
+        if (mounted.current && view.role === 'assistant' && view.tool !== 'reply' && view.title !== CLARIFY_TITLE && view.title !== BRIEF_TITLE) onTool(view.tool, view);
       } catch (error) {
         const elapsedMs = Math.round(performance.now() - startedAt);
         const reason = error instanceof Error ? error.message : 'Модель сейчас не отвечает.';
@@ -308,29 +427,25 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
         busyRef.current = false;
       }
     })();
-  }, [noteSaved, onTool]);
-  const attach = useCallback((id: string, card: HomeToolCard) => {
-    if (cardState[id]) return;
-    setCardError((current) => ({ ...current, [id]: '' }));
-    setCardState((current) => ({ ...current, [id]: 'busy' }));
-    onAttach(card)
-      .then(() => setCardState((current) => ({ ...current, [id]: 'done' })))
-      .catch((error: unknown) => {
-        setCardState((current) => {
-          const next = { ...current };
-          delete next[id];
-          return next;
-        });
-        setCardError((current) => ({
-          ...current,
-          [id]: error instanceof Error ? error.message : 'Не удалось привязать карточку.',
-        }));
-      });
-  }, [cardState, onAttach]);
+  }, [keepCard, noteSaved, onTool]);
+  const attach = useCallback((card: HomeToolCard) => { void keepCard(card); }, [keepCard]);
   const send = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     submit(value);
   }, [submit, value]);
+  const followThread = useCallback((event: UIEvent<HTMLDivElement>) => {
+    const node = event.currentTarget;
+    const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 72;
+    stickToEnd.current = atEnd;
+    setFollowing((current) => current === atEnd ? current : atEnd);
+  }, []);
+  const jumpToEnd = useCallback(() => {
+    const node = scroller.current;
+    if (!node) return;
+    stickToEnd.current = true;
+    setFollowing(true);
+    node.scrollTop = node.scrollHeight;
+  }, []);
   const press = useCallback((event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
@@ -363,9 +478,13 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
     setThreadId('');
     setThreadTitle('');
     setMessages([]);
+    stickToEnd.current = true;
+    setFollowing(true);
     setAwaitingReply(false);
     setCardState({});
     setCardError({});
+    setRejectedBrief({});
+    setReadyModal(null);
     setDraft(null);
   }, []);
   const startFresh = useCallback(() => {
@@ -387,6 +506,8 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
     setHistoryError('');
     setCardState({});
     setCardError({});
+    setRejectedBrief({});
+    setReadyModal(null);
     setDraft(null);
     setAwaitingReply(false);
     setMessages([]);
@@ -414,6 +535,11 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
   const writing = messages.some((message) => message.role === 'thinking');
   const showPending = awaitingReply && !writing;
   const chatting = messages.length > 0 || showPending;
+  const lastVisibleId = messages.filter((message) => message.role !== 'thinking').at(-1)?.id;
+  const confirmBrief = (tool: string, items: readonly string[]) => {
+    if (!isContentToolName(tool) || busyRef.current || !briefReady(items)) return;
+    submit(requestFromBrief(tool, items), tool, true);
+  };
 
   return (
     <section className={styles.home} aria-labelledby="home-title">
@@ -450,7 +576,8 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
         )}
         {chatting && <h1 id="home-title" className={styles.home__chatTitle}>{threadTitle || 'UrokAI'}</h1>}
         {chatting && (
-          <div className={styles.thread} ref={scroller} aria-live="polite">
+          <div className={styles.conversation}>
+          <div className={styles.thread} ref={scroller} aria-live="polite" onScroll={followThread}>
             {messages.map((message) => message.role === 'thinking' ? (
               <p key={message.id} className={styles.think} role="status">
                 <span /><span /><span />
@@ -464,23 +591,47 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
                 <p className={styles.model}>{engineLabel(message.card.provider)} · выполнен за {formatElapsed(message.elapsedMs, true)}</p>
                 {message.card.notice && <p className={styles.model}>{message.card.notice}</p>}
                 <h2>{message.card.title}</h2>
-                {message.card.items.length > 0 && <Sheet items={message.card.items} />}
+                {message.card.tool === 'test' && testParts(message.card).answers.length > 0 ? (
+                  <>
+                    <Sheet items={testParts(message.card).questions} />
+                    <div className={styles.card__key}>
+                      <p className={styles.card__keyTitle}>Ответы для учителя</p>
+                      <Sheet items={testParts(message.card).answers} />
+                    </div>
+                  </>
+                ) : message.card.items.length > 0 && <Sheet items={message.card.items} />}
                 <div className={styles.card__actions}>
-                  <button className={styles.card__action} type="button" disabled={Boolean(cardState[message.id])}
-                    onClick={() => attach(message.id, message.card)}>
-                    {cardState[message.id] === 'busy' ? 'Сохраняем…' : cardState[message.id] === 'done' ? 'Сохранено' : 'Принять'}
+                  <button className={styles.card__action} type="button" disabled={Boolean(cardState[contentKey(message.card)])}
+                    onClick={() => attach(message.card)}>
+                    {cardState[contentKey(message.card)] === 'busy' ? 'Сохраняем…' : cardState[contentKey(message.card)] === 'done' ? 'Сохранено' : 'Принять'}
                   </button>
                   <button className={styles.card__edit} type="button" onClick={() => setDraft(message.card)}>Редактировать</button>
+                  <button className={styles.card__library} type="button" onClick={() => onOpenMaterials(message.card.tool)}>
+                    В материалах
+                  </button>
                 </div>
-                {cardError[message.id] && <p className={styles.card__error} role="alert">{cardError[message.id]}</p>}
+                <WorkActions card={message.card} onAssign={onAssign} />
+                {cardError[contentKey(message.card)] && <p className={styles.card__error} role="alert">{cardError[contentKey(message.card)]}</p>}
               </article>
+            ) : message.role === 'assistant' && message.title === BRIEF_TITLE ? (
+              <BriefCard
+                key={message.id}
+                tool={message.tool}
+                items={message.items}
+                writing={writing}
+                rejected={Boolean(rejectedBrief[message.id])}
+                superseded={message.id !== lastVisibleId}
+                onReject={() => setRejectedBrief((current) => ({ ...current, [message.id]: true }))}
+                onConfirm={(filled) => confirmBrief(message.tool, filled)}
+              />
             ) : (
               <article key={message.id} className={styles.bubble_assistant}>
-                <p className={styles.model}>{engineLabel(message.provider)} · выполнен за {formatElapsed(message.elapsedMs, true)}</p>
+                {message.title !== CLARIFY_TITLE && <p className={styles.model}>{engineLabel(message.provider)} · выполнен за {formatElapsed(message.elapsedMs, true)}</p>}
                 {message.notice && <p className={styles.model}>{message.notice}</p>}
                 <h2>{message.title}</h2>
+                {message.image && <img className={styles.picture} src={message.image} alt={message.title} />}
                 {message.items.length > 0 && <Sheet items={message.items} />}
-                {message.tool !== 'reply' && (
+                {message.tool !== 'reply' && message.title !== CLARIFY_TITLE && (
                   <p className={styles.tool}>Инструмент: {homeTools[message.tool]}</p>
                 )}
               </article>
@@ -488,6 +639,10 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
             {showPending && (
               <p className={styles.think} role="status"><span /><span /><span />Думаю…</p>
             )}
+          </div>
+          {!following && (
+            <button type="button" className={styles.thread__jump} onClick={jumpToEnd}>К последнему</button>
+          )}
           </div>
         )}
         <form className={styles.composer} onSubmit={send}>
@@ -497,7 +652,7 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setValue(event.currentTarget.value)} onKeyDown={press} />
           <div className={styles.composer__tools}>
             <div className={styles.composer__start}>
-              <button className={styles.composer__plus} type="button" aria-label="Загрузить материалы" onClick={onUpload}>
+              <button className={styles.composer__plus} type="button" aria-label="Добавить файл в чат" onClick={() => setAttachOpen(true)}>
                 <OutlineIcon name="plus" size={20} />
               </button>
               <SelectField
@@ -532,7 +687,7 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
         {ready && !chatting && (
           <div className={styles.suggestions} role="group" aria-label="Быстрые запросы">
             {suggestions.map(({ label, prompt, tool, icon }) => (
-              <button key={label} className={styles.suggestions__chip} type="button" onClick={() => submit(prompt, tool)}>
+              <button key={label} className={styles.suggestions__chip} type="button" onClick={() => submit(withInput(prompt, tool, value), tool)}>
                 <OutlineIcon name={icon} size={16} />
                 {label}
               </button>
@@ -555,10 +710,110 @@ export const Dashboard = memo(function Dashboard({ onUpload, onTool, onAttach }:
           onClose={() => setHistoryOpen(false)}
         />
       )}
-      {draft && <WorkEditor card={draft} onClose={() => setDraft(null)} onSave={onAttach} />}
+      {attachOpen && <ChatDrop onClose={() => setAttachOpen(false)} onSend={(text) => { setAttachOpen(false); submit(text); }} />}
+      {draft && <WorkEditor card={draft} onClose={() => setDraft(null)} onSave={keepCard} />}
+      {readyModal && (
+        <ReadyDialog
+          card={readyModal}
+          onOpen={() => { onOpenMaterials(readyModal.tool); setReadyModal(null); }}
+          onAssign={() => { onAssign(readyModal); setReadyModal(null); }}
+          onClose={() => setReadyModal(null)}
+        />
+      )}
     </section>
   );
 });
+
+const fileKey = (file: File) => JSON.stringify([file.name, file.size, file.lastModified]);
+
+function ChatDrop({ onClose, onSend }: { onClose: () => void; onSend: (text: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<{ file: File; error: string }[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const add = async (selected: FileList | null) => {
+    if (!selected?.length || checking) return;
+    setChecking(true);
+    try {
+      const entries = await Promise.all([...selected].map(async (file) => ({ file, error: await validateUpload(file) })));
+      setFiles((current) => [...new Map([...current, ...entries].map((entry) => [fileKey(entry.file), entry])).values()]);
+    } finally {
+      setChecking(false);
+    }
+  };
+  const ready = files.filter((entry) => !entry.error);
+  const send = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!ready.length || checking) return;
+    const parts = await Promise.all(ready.map(async ({ file }) => {
+      const readable = file.type.startsWith('text/') || /\.txt$/iu.test(file.name);
+      const snippet = readable ? (await file.text()).trim().slice(0, 2000) : '';
+      return snippet ? `Файл «${file.name}»:\n${snippet}` : `Файл «${file.name}»`;
+    }));
+    const text = parts.length === 1 ? `Прикрепил ${parts[0]}` : `Прикрепил файлы:\n${parts.join('\n\n')}`;
+    dialog.current?.close();
+    onSend(text);
+  };
+  return (
+    <dialog ref={dialog} className={styles.attach} aria-labelledby="chat-attach-title"
+      onCancel={(event) => { event.preventDefault(); dialog.current?.close(); onClose(); }}
+      onClose={onClose}>
+      <header className={styles.attach__head}>
+        <h2 id="chat-attach-title">Добавить в чат</h2>
+        <button type="button" onClick={() => { dialog.current?.close(); onClose(); }}>Закрыть</button>
+      </header>
+      <form className={styles.attach__form} onSubmit={(event) => { void send(event); }}>
+        <input ref={input} type="file" accept={uploadAccept} multiple hidden aria-label="Файлы для чата"
+          onChange={(event) => { void add(event.target.files); event.target.value = ''; }} />
+        <button type="button" className={styles.attach__drop} data-dragging={dragging || undefined} disabled={checking}
+          onClick={() => input.current?.click()}
+          onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+          onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
+          onDrop={(event) => { event.preventDefault(); setDragging(false); void add(event.dataTransfer.files); }}>
+          <OutlineIcon name="upload" size={28} />
+          <strong>Выберите или перетащите файлы</strong>
+          <span>PDF, DOCX, PPTX и другие форматы до 50 МБ</span>
+        </button>
+        {checking && <p role="status">Проверяем файлы…</p>}
+        {!!files.length && <ul className={styles.attach__list} aria-label="Файлы для чата">
+          {files.map(({ file, error }) => <li key={fileKey(file)}>
+            <span>{file.name}{error && <small role="alert">{error}</small>}</span>
+            <button type="button" aria-label={'Убрать файл ' + file.name} onClick={() => setFiles((current) => current.filter((entry) => entry.file !== file))}>
+              <OutlineIcon name="close" size={16} />
+            </button>
+          </li>)}
+        </ul>}
+        <button className={styles.attach__send} type="submit" disabled={!ready.length || checking}>Отправить в чат</button>
+      </form>
+    </dialog>
+  );
+}
+
+function ReadyDialog({ card, onOpen, onAssign, onClose }: {
+  card: HomeToolCard;
+  onOpen: () => void;
+  onAssign: () => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const place = libraryPlaces[card.tool];
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const close = () => { dialog.current?.close(); onClose(); };
+  return (
+    <dialog ref={dialog} className={styles.ready} aria-labelledby="ready-title"
+      onCancel={(event) => { event.preventDefault(); close(); }}>
+      <h2 id="ready-title">Решение готово</h2>
+      <p>{place.noun} «{card.title}» {place.saved} и загружен в Материалы → {place.section}.</p>
+      <div>
+        <button type="button" className={styles.placement__open} onClick={onOpen}>Открыть материалы</button>
+        <button type="button" className={styles.card__edit} onClick={close}>Закрыть</button>
+      </div>
+      <WorkActions card={card} onAssign={onAssign} />
+    </dialog>
+  );
+}
 
 function WorkEditor({ card, onClose, onSave }: {
   card: HomeToolCard;

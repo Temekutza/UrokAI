@@ -31,15 +31,25 @@ export const clearSessionToken = () => {
   } catch { /* сессия уже закрыта */ }
 };
 
-export function readSessionAccount(): { id: string; role: 'teacher' | 'student'; name: string } | null {
+export function readSessionAccount(): {
+  id: string; role: 'teacher' | 'student'; name: string; studentId: string; classId: string;
+} | null {
   const token = readStoredToken();
   const body = token.split('.')[0];
   if (!body) return null;
   try {
-    const payload = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/'))) as { id?: string; role?: string; name?: string; exp?: number };
+    const payload = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/'))) as {
+      id?: string; role?: string; name?: string; studentId?: string; classId?: string; exp?: number;
+    };
     if (!payload.id || (payload.role !== 'teacher' && payload.role !== 'student')) return null;
     if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
-    return { id: payload.id, role: payload.role, name: payload.name ?? '' };
+    return {
+      id: payload.id,
+      role: payload.role,
+      name: payload.name ?? '',
+      studentId: payload.studentId ?? '',
+      classId: payload.classId ?? '',
+    };
   } catch {
     return null;
   }
@@ -73,9 +83,14 @@ export type AssistantResult = {
   slides?: AssistantSlide[];
 };
 
+const GATEWAY_FAILURES = new Set([502, 503, 504]);
+
 const readFailure = async (response: Response): Promise<never> => {
   const failed = await response.json().catch(() => null) as { detail?: string } | null;
-  throw new Error(typeof failed?.detail === 'string' ? failed.detail : 'Модель сейчас не отвечает.');
+  if (typeof failed?.detail === 'string') throw new Error(failed.detail);
+  throw new Error(GATEWAY_FAILURES.has(response.status)
+    ? 'Сервер перезапускается или временно недоступен. Повторите через минуту.'
+    : 'Модель сейчас не отвечает.');
 };
 
 const readSections = (value: unknown): AssistantSection[] => {
@@ -142,6 +157,23 @@ export const requestAssistant = async (
   return readAssistant(response, engine);
 };
 
+export const requestPicture = async (
+  prompt: string,
+  engine: AssistantEngine,
+): Promise<{ title: string; image: string }> => {
+  const response = await fetch('/api/draw', {
+    method: 'POST',
+    headers: withAuth({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ prompt, provider: engine }),
+  });
+  if (!response.ok) return readFailure(response);
+  const body = await response.json() as { title?: unknown; image?: unknown };
+  const encoded = typeof body.image === 'string' ? body.image.trim() : '';
+  if (!/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('Картинка не получилась.');
+  const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Иллюстрация';
+  return { title, image: `data:image/jpeg;base64,${encoded}` };
+};
+
 export const requestDocument = async (
   prompt: string,
   engine: AssistantEngine,
@@ -183,11 +215,13 @@ export const requestSlideDeck = async (
   prompt: string,
   engine: AssistantEngine,
   slides: readonly AssistantSlide[],
+  draw = false,
 ): Promise<BuiltPresentation> => {
   const body = new FormData();
   body.set('prompt', prompt);
   body.set('provider', engine);
   body.set('slides', JSON.stringify({ title: prompt, slides }));
+  if (draw) body.set('draw', '1');
   return readDeck(await fetch('/api/compose', { method: 'POST', body }));
 };
 
@@ -448,10 +482,15 @@ export const saveStoredSubmission = async (id: string, changes: Record<string, u
 };
 
 export const checkStoredSubmission = async (id: string): Promise<StoredSubmission> => {
-  const response = await fetch(`/api/submissions/${encodeURIComponent(id)}/check`, {
+  const send = () => fetch(`/api/submissions/${encodeURIComponent(id)}/check`, {
     method: 'POST',
     headers: withAuth(),
   });
+  let response = await send();
+  if (GATEWAY_FAILURES.has(response.status)) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    response = await send();
+  }
   if (!response.ok) return readFailure(response);
   return response.json() as Promise<StoredSubmission>;
 };
@@ -505,18 +544,19 @@ export type ChatCardPayload = {
   slides: AssistantSlide[];
   provider: string;
   notice?: string;
+  draw?: boolean;
 };
 
 export type ChatRecord =
   | { id: string; role: 'user'; text: string }
-  | { id: string; role: 'assistant'; title: string; items: string[]; tool: string; provider: string; elapsedMs: number; notice?: string }
+  | { id: string; role: 'assistant'; title: string; items: string[]; tool: string; provider: string; elapsedMs: number; notice?: string; image?: string }
   | { id: string; role: 'card'; elapsedMs: number; card: ChatCardPayload };
 
 export type ChatThread = ChatSummary & { messages: ChatRecord[] };
 
 export type ChatMessageDraft =
   | { role: 'user'; text: string }
-  | { role: 'assistant'; title: string; items: string[]; tool: string; provider: string; elapsedMs: number; notice?: string }
+  | { role: 'assistant'; title: string; items: string[]; tool: string; provider: string; elapsedMs: number; notice?: string; image?: string }
   | { role: 'card'; elapsedMs: number; card: ChatCardPayload };
 
 const contentTools = new Set(['lesson', 'test', 'worksheet', 'presentation']);
@@ -549,6 +589,7 @@ const cardOf = (value: unknown): ChatCardPayload | null => {
     provider: typeof card.provider === 'string' ? card.provider : '',
   };
   if (typeof card.notice === 'string' && card.notice.trim()) parsed.notice = card.notice.trim();
+  if (card.draw === true) parsed.draw = true;
   return parsed;
 };
 
@@ -556,7 +597,7 @@ const recordOf = (value: unknown): ChatRecord | null => {
   if (!value || typeof value !== 'object') return null;
   const record = value as {
     id?: unknown; role?: unknown; text?: unknown; title?: unknown; items?: unknown;
-    tool?: unknown; provider?: unknown; elapsedMs?: unknown; notice?: unknown; card?: unknown;
+    tool?: unknown; provider?: unknown; elapsedMs?: unknown; notice?: unknown; image?: unknown; card?: unknown;
   };
   const id = typeof record.id === 'string' || typeof record.id === 'number' ? String(record.id) : '';
   if (!id) return null;
@@ -570,7 +611,9 @@ const recordOf = (value: unknown): ChatRecord | null => {
       tool: typeof record.tool === 'string' ? record.tool : 'reply',
       provider: typeof record.provider === 'string' ? record.provider : '', elapsedMs,
     };
-    return typeof record.notice === 'string' && record.notice.trim() ? { ...parsed, notice: record.notice.trim() } : parsed;
+    const notice = typeof record.notice === 'string' && record.notice.trim() ? record.notice.trim() : '';
+    const image = typeof record.image === 'string' && record.image.startsWith('data:image/jpeg;base64,') ? record.image : '';
+    return { ...parsed, ...(notice ? { notice } : {}), ...(image ? { image } : {}) };
   }
   if (record.role === 'card') {
     const card = cardOf(record.card);

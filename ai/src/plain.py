@@ -2,12 +2,9 @@ from __future__ import annotations
 
 import re
 
-STYLE = (
-    "Пиши обычным русским текстом, как учитель записывает задание в тетради. "
-    "Дроби пиши через косую черту: 1/2, 3/4. "
-    "Варианты ответов начинай с русских букв: а), б), в), г). "
-    "Не используй markdown, звёздочки, решётки, доллары, обратный слэш и формулы LaTeX."
-)
+from prompt_catalog import prompt
+
+STYLE = prompt("shared.style")
 
 _FRAC = re.compile(r"\\(?:c|d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")
 _SQRT = re.compile(r"\\sqrt\s*\{([^{}]*)\}")

@@ -47,6 +47,7 @@
   font: inherit;
 }
 .select__list[data-variant='ghost'], .select__list[data-variant='pill'] { width: max(var(--radix-select-trigger-width), 148px); }
+:global([data-radix-popper-content-wrapper]) { max-width: calc(100vw - 16px); }
 .select__group + .select__group { margin-top: 4px; border-top: 1px solid #eee8f3; }
 .select__groupLabel { padding: 8px 9px 4px; color: #645a78; font-size: 13px; font-weight: 640; }
 .select__option {
@@ -128,4 +129,13 @@
 .select[data-variant='pill'] .select__trigger[data-state='open'] { border-color: #9883c1; background: #e1d5f5; box-shadow: 0 2px 5px #49376c15; }
 .select[data-variant='pill'] .select__value { flex: none; }
 
+@media (max-width: 390px) {
+  .select__trigger { min-height: 44px; font-size: 16px; }
+  .select__list {
+    max-width: calc(100vw - 16px);
+    max-height: min(46dvh, var(--radix-select-content-available-height));
+    border-radius: 14px;
+  }
+  .select__option { min-height: 44px; align-items: flex-start; }
+}
 @media (prefers-reduced-motion: reduce) { .select__icon svg { transition: none; } }
